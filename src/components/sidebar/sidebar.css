@@ -1,0 +1,148 @@
+.sidebar {
+  display: flex;
+  flex-direction: column;
+  padding: 26px 16px;
+  background-color: var(--color-surface);
+  height: 100vh;
+
+  .workspace {
+    margin-bottom: 30px;
+  }
+}
+
+.sidebar__top-line {
+  gap: 10px;
+  margin-bottom: 42px;
+
+  titles-wrapper {
+    gap: 4px;
+
+    h2 {
+      font-size: 18px;
+      font-weight: 700;
+    }
+  }
+}
+
+.sidebar__navs {
+  gap: 10px;
+
+  h4 {
+    margin-bottom: 7px;
+  }
+}
+
+.sidebar__navs__nav {
+  padding: 12px;
+  border-radius: var(--radius-control);
+  transition: background-color 140ms ease;
+}
+
+.sidebar__navs__nav:hover {
+  background-color: var(--color-surface-muted);
+}
+
+.sidebar__navs__nav.active {
+  background-color: var(--color-links);
+  color: var(--color-primary);
+}
+
+.sidebar__foot {
+  margin-top: auto;
+  padding-top: 24px;
+}
+
+.sidebar__profile {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  gap: 12px;
+  padding: 12px;
+  border-radius: 14px;
+  background: var(--color-surface-muted);
+}
+
+.sidebar__profile__avatar {
+  display: grid;
+  width: 40px;
+  height: 40px;
+  flex: 0 0 auto;
+  place-items: center;
+  border-radius: 50%;
+  background: #dce6ff;
+  color: var(--color-primary);
+  font-size: 15px;
+  font-weight: 650;
+}
+
+.sidebar__profile__info {
+  display: flex;
+  min-width: 0;
+  flex: 1;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.sidebar__profile__name,
+.sidebar__profile__role {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.sidebar__profile__name {
+  color: var(--color-text);
+  font-size: 13px;
+  font-weight: 650;
+  line-height: 1.35;
+}
+
+.sidebar__profile__role {
+  color: var(--color-text-muted);
+  font-size: 11px;
+  line-height: 1.35;
+}
+
+.sidebar__profile__menu {
+  display: flex;
+  width: 24px;
+  height: 32px;
+  flex: 0 0 auto;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-control);
+  background: transparent;
+  cursor: pointer;
+}
+
+.sidebar__profile__menu:hover {
+  background: rgb(104 116 138 / 10%);
+}
+
+.sidebar__profile__menu span {
+  width: 4px;
+  height: 4px;
+  border-radius: 50%;
+  background: var(--color-text-muted);
+}
+
+@media (max-width: 480px) {
+  .sidebar__profile {
+    gap: 8px;
+    padding: 9px;
+  }
+
+  .sidebar__profile__avatar {
+    width: 34px;
+    height: 34px;
+    font-size: 13px;
+  }
+
+  .sidebar__profile__name {
+    font-size: 12px;
+  }
+}
