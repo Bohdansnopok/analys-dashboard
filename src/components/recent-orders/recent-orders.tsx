@@ -68,7 +68,7 @@ const statusClass: Record<OrderStatus, string> = {
 };
 
 export default function RecentOrders() {
-  const [orders, setOrders] = useState(initialOrders);
+  const [orders] = useState(initialOrders);
   const [openOrderMenu, setOpenOrderMenu] = useState<OrderMenuPosition | null>(
     null,
   );
@@ -119,7 +119,7 @@ export default function RecentOrders() {
     }
 
     const triggerBounds = event.currentTarget.getBoundingClientRect();
-    const menuHeight = order.status === "Completed" ? 92 : 128;
+    const menuHeight = 88;
     const menuTop =
       triggerBounds.bottom + menuHeight + 8 > window.innerHeight
         ? triggerBounds.top - menuHeight - 6
@@ -144,15 +144,6 @@ export default function RecentOrders() {
       setCopyMessage("Could not copy order ID");
     }
 
-    setOpenOrderMenu(null);
-  }
-
-  function markOrderCompleted(orderId: string) {
-    setOrders((currentOrders) =>
-      currentOrders.map((order) =>
-        order.id === orderId ? { ...order, status: "Completed" } : order,
-      ),
-    );
     setOpenOrderMenu(null);
   }
 
@@ -262,16 +253,6 @@ export default function RecentOrders() {
             >
               Copy order ID
             </button>
-            {activeMenuOrder.status !== "Completed" && (
-              <button
-                className="recent-orders__action-menu-item"
-                type="button"
-                role="menuitem"
-                onClick={() => markOrderCompleted(activeMenuOrder.id)}
-              >
-                Mark as completed
-              </button>
-            )}
           </div>,
           document.body,
         )}

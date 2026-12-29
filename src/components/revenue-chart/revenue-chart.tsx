@@ -1,16 +1,19 @@
 "use client";
 
+import { startTransition, useEffect, useRef, useState } from "react";
 import {
-  DASHBOARD_PERIODS,
   type DashboardPeriod,
   useDashboardPeriod,
 } from "@/components/dashboard-period/dashboard-period";
 import "./revenue-chart.css";
 
 export type RevenueDataPoint = {
-  label: string;
+  /** Calendar date in YYYY-MM-DD format. */
+  date: string;
   revenue: number;
 };
+
+type ChartGranularity = "Daily" | "Weekly" | "Monthly";
 
 export type OrderStatusDatum = {
   label: string;
@@ -19,8 +22,9 @@ export type OrderStatusDatum = {
 };
 
 type RevenueChartProps = {
-  data?: Partial<Record<DashboardPeriod, RevenueDataPoint[]>>;
+  revenueData?: RevenueDataPoint[];
   orderStatuses?: OrderStatusDatum[];
+  showOrderStatuses?: boolean;
 };
 
 type ChartCoordinate = {
@@ -34,54 +38,13 @@ type StatusSegment = OrderStatusDatum & {
   percentage: number;
 };
 
-const defaultData: Record<DashboardPeriod, RevenueDataPoint[]> = {
-  "Last 7 days": [
-    { label: "May 24", revenue: 4800 },
-    { label: "May 25", revenue: 5600 },
-    { label: "May 26", revenue: 5400 },
-    { label: "May 27", revenue: 6700 },
-    { label: "May 28", revenue: 6300 },
-    { label: "May 29", revenue: 7600 },
-    { label: "May 30", revenue: 8400 },
-  ],
-  "Last 30 days": [
-    { label: "May 01", revenue: 1700 },
-    { label: "May 06", revenue: 3200 },
-    { label: "May 11", revenue: 4600 },
-    { label: "May 16", revenue: 5100 },
-    { label: "May 21", revenue: 6400 },
-    { label: "May 26", revenue: 7000 },
-    { label: "May 30", revenue: 8400 },
-  ],
-  "Last 90 days": [
-    { label: "Mar 01", revenue: 2100 },
-    { label: "Mar 15", revenue: 2800 },
-    { label: "Apr 01", revenue: 3900 },
-    { label: "Apr 15", revenue: 4500 },
-    { label: "May 01", revenue: 5800 },
-    { label: "May 15", revenue: 6900 },
-    { label: "May 30", revenue: 8400 },
-  ],
-  "This year": [
-    { label: "Jan", revenue: 1800 },
-    { label: "Feb", revenue: 2500 },
-    { label: "Mar", revenue: 3600 },
-    { label: "Apr", revenue: 4700 },
-    { label: "May", revenue: 6200 },
-    { label: "Jun", revenue: 7100 },
-    { label: "Jul", revenue: 8400 },
-  ],
-};
-
 const defaultOrderStatuses: OrderStatusDatum[] = [
   { label: "Completed", count: 624, kind: "completed" },
   { label: "Processing", count: 374, kind: "processing" },
   { label: "Pending", count: 250, kind: "pending" },
 ];
 
-const chartWidth = 760;
 const chartHeight = 300;
-const chartPadding = { top: 16, right: 12, bottom: 38, left: 52 };
 const donutRadius = 61;
 const donutCircumference = 2 * Math.PI * donutRadius;
 
@@ -109,6 +72,116 @@ function createSmoothPath(points: ChartCoordinate[]) {
   }
 
   return path;
+}
+
+type DateBucket = {
+  start: Date;
+  end: Date;
+  key: string;
+};
+
+function startOfDay(date: Date) {
+  return new Date(date.getFullYear(), date.getMonth(), date.getDate());
+}
+
+function addDays(date: Date, count: number) {
+  const result = new Date(date);
+  result.setDate(result.getDate() + count);
+  return result;
+}
+
+function dateKey(date: Date) {
+  const year = date.getFullYear();
+  const month = String(date.getMonth() + 1).padStart(2, "0");
+  const day = String(date.getDate()).padStart(2, "0");
+  return `${year}-${month}-${day}`;
+}
+
+function parseDateKey(value: string) {
+  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(value);
+  if (!match) return null;
+  const date = new Date(Number(match[1]), Number(match[2]) - 1, Number(match[3]));
+  return dateKey(date) === value ? date : null;
+}
+
+function getPeriodRange(period: DashboardPeriod, today: Date, offset = 0) {
+  const end = startOfDay(today);
+  if (period === "This year") {
+    const displayedYear = end.getFullYear() + offset;
+    const displayedEnd =
+      offset === 0
+        ? end
+        : new Date(displayedYear, end.getMonth(), end.getDate());
+    const start = new Date(displayedYear, 0, 1);
+    const previousStart = new Date(displayedYear - 1, 0, 1);
+    const previousEnd = new Date(
+      displayedYear - 1,
+      displayedEnd.getMonth(),
+      displayedEnd.getDate(),
+    );
+    return { start, end: displayedEnd, previousStart, previousEnd };
+  }
+
+  const dayCount = period === "Last 7 days" ? 7 : period === "Last 90 days" ? 90 : 30;
+  const displayedEnd = addDays(end, dayCount * offset);
+  const start = addDays(displayedEnd, -(dayCount - 1));
+  const previousEnd = addDays(start, -1);
+  const previousStart = addDays(previousEnd, -(dayCount - 1));
+  return { start, end: displayedEnd, previousStart, previousEnd };
+}
+
+function makeBuckets(start: Date, end: Date, granularity: ChartGranularity) {
+  const buckets: DateBucket[] = [];
+
+  if (granularity === "Monthly") {
+    let cursor = new Date(start.getFullYear(), start.getMonth(), 1);
+    while (cursor <= end) {
+      const monthEnd = new Date(cursor.getFullYear(), cursor.getMonth() + 1, 0);
+      buckets.push({
+        start: cursor < start ? start : cursor,
+        end: monthEnd > end ? end : monthEnd,
+        key: `${cursor.getFullYear()}-${String(cursor.getMonth() + 1).padStart(2, "0")}`,
+      });
+      cursor = new Date(cursor.getFullYear(), cursor.getMonth() + 1, 1);
+    }
+    return buckets;
+  }
+
+  const step = granularity === "Weekly" ? 7 : 1;
+  for (let cursor = start; cursor <= end; cursor = addDays(cursor, step)) {
+    const bucketEnd = addDays(cursor, step - 1);
+    const actualEnd = bucketEnd > end ? end : bucketEnd;
+    buckets.push({ start: cursor, end: actualEnd, key: dateKey(cursor) });
+  }
+  return buckets;
+}
+
+function sumBucket(records: RevenueDataPoint[], bucket: DateBucket) {
+  const from = dateKey(bucket.start);
+  const to = dateKey(bucket.end);
+  return records.reduce((total, record) => {
+    const date = parseDateKey(record.date);
+    if (!date || record.date < from || record.date > to) return total;
+    return total + (Number.isFinite(record.revenue) ? record.revenue : 0);
+  }, 0);
+}
+
+function formatDate(date: Date, includeYear = false) {
+  return new Intl.DateTimeFormat("en-US", {
+    month: "short",
+    day: "numeric",
+    ...(includeYear ? { year: "numeric" as const } : {}),
+  }).format(date);
+}
+
+function formatBucketLabel(bucket: DateBucket, granularity: ChartGranularity) {
+  if (granularity === "Monthly") {
+    return new Intl.DateTimeFormat("en-US", { month: "short" }).format(bucket.start);
+  }
+  if (granularity === "Weekly") {
+    return formatDate(bucket.start);
+  }
+  return formatDate(bucket.start);
 }
 
 function OrderStatusPanel({ statuses }: { statuses: OrderStatusDatum[] }) {
@@ -206,41 +279,130 @@ function OrderStatusPanel({ statuses }: { statuses: OrderStatusDatum[] }) {
 }
 
 export default function RevenueChart({
-  data = {},
+  revenueData = [],
   orderStatuses = defaultOrderStatuses,
+  showOrderStatuses = true,
 }: RevenueChartProps) {
-  const { period: selectedPeriod, setPeriod } = useDashboardPeriod();
-  const points = data[selectedPeriod] ?? defaultData[selectedPeriod];
-  const maximumRevenue = Math.max(
-    ...points.map((point) => point.revenue),
-    8000,
+  const { period } = useDashboardPeriod();
+  const [granularity, setGranularity] = useState<ChartGranularity>("Daily");
+  const [browseState, setBrowseState] = useState<{
+    period: DashboardPeriod;
+    offset: number;
+  }>({ period: "Last 30 days", offset: 0 });
+  const [plotSize, setPlotSize] = useState({ width: 760, height: chartHeight });
+  const [today, setToday] = useState<Date | null>(null);
+  const plotRef = useRef<HTMLDivElement>(null);
+  const browseOffset = browseState.period === period ? browseState.offset : 0;
+
+  useEffect(() => {
+    startTransition(() => setToday(startOfDay(new Date())));
+  }, []);
+
+  useEffect(() => {
+    const element = plotRef.current;
+    if (!element) return;
+
+    const observer = new ResizeObserver(([entry]) => {
+      if (!entry) return;
+      const width = Math.max(1, Math.round(entry.contentRect.width));
+      const height = Math.max(1, Math.round(entry.contentRect.height));
+      setPlotSize((current) =>
+        current.width === width && current.height === height
+          ? current
+          : { width, height },
+      );
+    });
+    observer.observe(element);
+    return () => observer.disconnect();
+  }, []);
+
+  const range = today ? getPeriodRange(period, today, browseOffset) : null;
+  const currentBuckets = range
+    ? makeBuckets(range.start, range.end, granularity)
+    : [];
+  const previousBuckets = range
+    ? makeBuckets(range.previousStart, range.previousEnd, granularity)
+    : [];
+  const currentValues = currentBuckets.map((bucket) =>
+    sumBucket(revenueData, bucket),
   );
-  const yAxisMaximum = Math.max(9000, Math.ceil(maximumRevenue / 1000) * 1000);
-  const plotWidth = chartWidth - chartPadding.left - chartPadding.right;
-  const plotHeight = chartHeight - chartPadding.top - chartPadding.bottom;
-  const baseline = chartPadding.top + plotHeight;
-  const chartCoordinates = points.map((point, pointIndex) => ({
-    x:
-      chartPadding.left +
-      (pointIndex * plotWidth) / Math.max(points.length - 1, 1),
-    y:
-      chartPadding.top +
-      plotHeight -
-      (point.revenue / yAxisMaximum) * plotHeight,
-  }));
-  const linePath = createSmoothPath(chartCoordinates);
-  const firstCoordinate = chartCoordinates[0];
-  const lastCoordinate = chartCoordinates[chartCoordinates.length - 1];
+  const previousValues = previousBuckets.map((bucket) =>
+    sumBucket(revenueData, bucket),
+  );
+  const rangeContainsData = (start: Date, end: Date) =>
+    revenueData.some((point) => {
+      const date = parseDateKey(point.date);
+      return date !== null && date >= start && date <= end;
+    });
+  const hasCurrentData = range
+    ? rangeContainsData(range.start, range.end)
+    : false;
+  const hasPreviousData = range
+    ? rangeContainsData(range.previousStart, range.previousEnd)
+    : false;
+  const hasEarlierData = range
+    ? revenueData.some((point) => {
+        const date = parseDateKey(point.date);
+        return date !== null && date < range.start;
+      })
+    : false;
+  const currentTotal = currentValues.reduce((total, value) => total + value, 0);
+  const previousTotal = previousValues.reduce(
+    (total, value) => total + value,
+    0,
+  );
+  const comparison =
+    hasPreviousData && previousTotal !== 0
+      ? ((currentTotal - previousTotal) / Math.abs(previousTotal)) * 100
+      : null;
+  const safeWidth = Math.max(plotSize.width, 280);
+  const safeHeight = Math.max(plotSize.height, 220);
+  const padding = {
+    top: 16,
+    right: 12,
+    bottom: 42,
+    left: safeWidth < 480 ? 44 : 58,
+  };
+  const plotWidth = Math.max(1, safeWidth - padding.left - padding.right);
+  const plotHeight = Math.max(1, safeHeight - padding.top - padding.bottom);
+  const baseline = padding.top + plotHeight;
+  const maximumRevenue = Math.max(...currentValues, ...previousValues, 0);
+  const tickStep = Math.max(1, Math.ceil(maximumRevenue / 4 / 1000)) * 1000;
+  const yAxisMaximum = tickStep * 4;
+  const toCoordinates = (values: number[]) =>
+    values.map((revenue, index) => ({
+      x: values.length === 1
+        ? padding.left + plotWidth / 2
+        : padding.left + (index * plotWidth) / (values.length - 1),
+      y: padding.top + plotHeight - (revenue / yAxisMaximum) * plotHeight,
+    }));
+  const currentCoordinates = toCoordinates(currentValues);
+  const previousCoordinates = toCoordinates(previousValues);
+  const currentLine = createSmoothPath(currentCoordinates);
+  const previousLine = createSmoothPath(previousCoordinates);
+  const firstCurrent = currentCoordinates[0];
+  const lastCurrent = currentCoordinates[currentCoordinates.length - 1];
   const areaPath =
-    firstCoordinate && lastCoordinate
-      ? `${linePath} L ${lastCoordinate.x} ${baseline} L ${firstCoordinate.x} ${baseline} Z`
+    firstCurrent && lastCurrent && hasCurrentData
+      ? `${currentLine} L ${lastCurrent.x} ${baseline} L ${firstCurrent.x} ${baseline} Z`
       : "";
-  const selectedPoint =
-    chartCoordinates[Math.min(4, chartCoordinates.length - 1)];
-  const yAxisTicks = Array.from(
-    { length: Math.floor(yAxisMaximum / 2000) + 1 },
-    (_, tickIndex) => tickIndex * 2000,
+  const labelCount = Math.min(7, currentBuckets.length);
+  const labelIndexes = Array.from({ length: labelCount }, (_, index) =>
+    labelCount === 1
+      ? 0
+      : Math.round((index * (currentBuckets.length - 1)) / (labelCount - 1)),
   );
+  const periodDateLabel = range
+    ? `${formatDate(range.start, range.start.getFullYear() !== range.end.getFullYear())} – ${formatDate(range.end, true)}`
+    : "Loading date range…";
+  const currency = new Intl.NumberFormat("en-US", {
+    style: "currency",
+    currency: "USD",
+    maximumFractionDigits: 0,
+  });
+  const shiftRange = (offset: number) => {
+    setBrowseState({ period, offset: Math.min(0, browseOffset + offset) });
+  };
 
   return (
     <>
@@ -249,123 +411,153 @@ export default function RevenueChart({
           <div>
             <h2 className="revenue-chart__title">Revenue overview</h2>
             <p className="revenue-chart__subtitle">
-              Revenue performance over the selected period
+              Revenue from {periodDateLabel}
             </p>
           </div>
-          <label className="revenue-chart__period-wrap">
-            <span className="visually-hidden">Chart period</span>
-            <select
-              className="revenue-chart__period"
-              value={selectedPeriod}
-              onChange={(event) =>
-                setPeriod(event.target.value as DashboardPeriod)
-              }
-            >
-              {DASHBOARD_PERIODS.map((period) => (
-                <option key={period} value={period}>
-                  {period}
-                </option>
-              ))}
-            </select>
-            <svg aria-hidden="true" viewBox="0 0 12 12">
-              <path d="m3 4.5 3 3 3-3" />
-            </svg>
-          </label>
+          <div className="revenue-chart__actions">
+            <div className="revenue-chart__history" role="group" aria-label="Browse revenue history">
+              <button
+                className="revenue-chart__history-button"
+                type="button"
+                aria-label="Show earlier revenue"
+                title="Show earlier revenue"
+                disabled={!hasEarlierData}
+                onClick={() => shiftRange(-1)}
+              >
+                <svg aria-hidden="true" viewBox="0 0 16 16"><path d="m10 3-5 5 5 5" /></svg>
+              </button>
+              <button
+                className="revenue-chart__history-button"
+                type="button"
+                aria-label="Show later revenue"
+                title="Show later revenue"
+                disabled={browseOffset >= 0}
+                onClick={() => shiftRange(1)}
+              >
+                <svg aria-hidden="true" viewBox="0 0 16 16"><path d="m6 3 5 5-5 5" /></svg>
+              </button>
+            </div>
+            {(hasCurrentData || hasPreviousData) && (
+              <div className="revenue-chart__legend" aria-hidden="true">
+                {hasCurrentData && <span><i className="is-current" />Current</span>}
+                {hasPreviousData && <span><i className="is-previous" />Previous</span>}
+              </div>
+            )}
+            <label className="revenue-chart__period-wrap">
+              <span className="visually-hidden">Chart granularity</span>
+              <select
+                className="revenue-chart__period"
+                value={granularity}
+                onChange={(event) =>
+                  setGranularity(event.target.value as ChartGranularity)
+                }
+                aria-label="Chart granularity"
+              >
+                <option value="Daily">Daily</option>
+                <option value="Weekly">Weekly</option>
+                <option value="Monthly">Monthly</option>
+              </select>
+              <svg aria-hidden="true" viewBox="0 0 12 12">
+                <path d="m3 4.5 3 3 3-3" />
+              </svg>
+            </label>
+          </div>
         </div>
 
-        {points.length === 0 ? (
-          <p className="revenue-chart__empty">
-            No revenue data for this period.
-          </p>
-        ) : (
-          <div className="revenue-chart__plot">
-            <svg
-              viewBox={`0 0 ${chartWidth} ${chartHeight}`}
-              preserveAspectRatio="none"
-              role="img"
-              aria-labelledby="revenue-chart-title revenue-chart-description"
-            >
-              <title id="revenue-chart-title">Revenue overview</title>
-              <desc id="revenue-chart-description">
-                Revenue values over {selectedPeriod.toLowerCase()}.
-              </desc>
-              <defs>
-                <linearGradient
-                  id="revenue-chart-fill"
-                  x1="0"
-                  x2="0"
-                  y1="0"
-                  y2="1"
-                >
-                  <stop offset="0%" stopColor="#5278ff" stopOpacity="0.2" />
-                  <stop offset="100%" stopColor="#5278ff" stopOpacity="0" />
-                </linearGradient>
-              </defs>
-              <g className="revenue-chart__grid">
-                {yAxisTicks.map((tickValue) => {
-                  const y =
-                    chartPadding.top +
-                    plotHeight -
-                    (tickValue / yAxisMaximum) * plotHeight;
-
-                  return (
-                    <g key={tickValue}>
-                      <line
-                        x1={chartPadding.left}
-                        y1={y}
-                        x2={chartWidth - chartPadding.right}
-                        y2={y}
-                      />
-                      <text
-                        x={chartPadding.left - 14}
-                        y={y + 4}
-                        textAnchor="end"
-                      >
-                        {tickValue === 0 ? "$0" : `$${tickValue / 1000}k`}
-                      </text>
-                    </g>
-                  );
-                })}
-              </g>
-              <path className="revenue-chart__area" d={areaPath} />
-              <path className="revenue-chart__line" d={linePath} />
-              {selectedPoint && (
-                <circle
-                  className="revenue-chart__point"
-                  cx={selectedPoint.x}
-                  cy={selectedPoint.y}
-                  r="6"
-                />
-              )}
-              <g className="revenue-chart__labels">
-                {points.map((point, pointIndex) => {
-                  const x =
-                    chartPadding.left +
-                    (pointIndex * plotWidth) / Math.max(points.length - 1, 1);
-                  const anchor =
-                    pointIndex === 0
-                      ? "start"
-                      : pointIndex === points.length - 1
-                        ? "end"
-                        : "middle";
-
-                  return (
-                    <text
-                      key={`${point.label}-${pointIndex}`}
-                      x={x}
-                      y={chartHeight - 8}
-                      textAnchor={anchor}
-                    >
-                      {point.label}
+        <div className="revenue-chart__plot" ref={plotRef}>
+          <svg
+            viewBox={`0 0 ${safeWidth} ${safeHeight}`}
+            preserveAspectRatio="none"
+            role="img"
+            aria-labelledby="revenue-chart-title revenue-chart-description"
+          >
+            <title id="revenue-chart-title">Revenue overview</title>
+            <desc id="revenue-chart-description">
+              {range
+                ? `Revenue from ${formatDate(range.start, true)} through ${formatDate(range.end, true)} grouped ${granularity.toLowerCase()}.`
+                : "Loading the current date range."}
+            </desc>
+            <defs>
+              <linearGradient id="revenue-chart-fill" x1="0" x2="0" y1="0" y2="1">
+                <stop offset="0%" stopColor="#5278ff" stopOpacity="0.18" />
+                <stop offset="100%" stopColor="#5278ff" stopOpacity="0" />
+              </linearGradient>
+            </defs>
+            <g className="revenue-chart__grid">
+              {Array.from({ length: 5 }, (_, tickIndex) => {
+                const tickValue = tickStep * tickIndex;
+                const y = padding.top + plotHeight - (tickIndex / 4) * plotHeight;
+                return (
+                  <g key={tickValue}>
+                    <line x1={padding.left} y1={y} x2={safeWidth - padding.right} y2={y} />
+                    <text x={padding.left - 10} y={y + 4} textAnchor="end">
+                      {tickValue === 0 ? "$0" : currency.format(tickValue)}
                     </text>
-                  );
-                })}
-              </g>
-            </svg>
-          </div>
-        )}
+                  </g>
+                );
+              })}
+            </g>
+            {hasCurrentData && <path className="revenue-chart__area" d={areaPath} />}
+            {hasPreviousData && previousCoordinates.length > 1 && (
+              <path className="revenue-chart__previous-line" d={previousLine} />
+            )}
+            {hasCurrentData && currentCoordinates.length > 1 && (
+              <path className="revenue-chart__line" d={currentLine} />
+            )}
+            {hasCurrentData && currentCoordinates.length === 1 && firstCurrent && (
+              <circle className="revenue-chart__point" cx={firstCurrent.x} cy={firstCurrent.y} r="5" />
+            )}
+            {hasCurrentData && currentCoordinates.length > 1 &&
+              currentCoordinates
+                .filter((_, index) => labelIndexes.includes(index))
+                .map((point, index) => (
+                  <circle className="revenue-chart__point" key={`${point.x}-${index}`} cx={point.x} cy={point.y} r="4" />
+                ))}
+            <g className="revenue-chart__labels">
+              {labelIndexes.map((pointIndex) => {
+                const bucket = currentBuckets[pointIndex];
+                if (!bucket) return null;
+                const x =
+                  currentBuckets.length === 1
+                    ? padding.left + plotWidth / 2
+                    : padding.left +
+                      (pointIndex * plotWidth) / (currentBuckets.length - 1);
+                const anchor =
+                  currentBuckets.length === 1
+                    ? "middle"
+                    : pointIndex === 0
+                    ? "start"
+                    : pointIndex === currentBuckets.length - 1
+                      ? "end"
+                      : "middle";
+                return (
+                  <text key={bucket.key} x={x} y={safeHeight - 8} textAnchor={anchor}>
+                    {formatBucketLabel(bucket, granularity)}
+                  </text>
+                );
+              })}
+            </g>
+          </svg>
+          {today && !hasCurrentData && (
+            <div className="revenue-chart__empty-overlay">
+              <strong>No revenue records for this period</strong>
+              <span>Connect sales data to show actual revenue here.</span>
+            </div>
+          )}
+        </div>
+        <footer className="revenue-chart__footer">
+          <span>{periodDateLabel}</span>
+          <strong>
+            Period total: {hasCurrentData ? currency.format(currentTotal) : "—"}
+          </strong>
+          <span>
+            {comparison === null
+              ? "No previous-period data"
+              : `${comparison >= 0 ? "+" : ""}${comparison.toFixed(1)}% vs previous period`}
+          </span>
+        </footer>
       </article>
-      <OrderStatusPanel statuses={orderStatuses} />
+      {showOrderStatuses && <OrderStatusPanel statuses={orderStatuses} />}
     </>
   );
 }
