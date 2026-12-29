@@ -3,7 +3,8 @@
   flex-direction: column;
   padding: 26px 16px;
   background-color: var(--color-surface);
-  height: 100vh;
+  min-height: 100vh;
+  height: 100%;
 
   .workspace {
     margin-bottom: 30px;

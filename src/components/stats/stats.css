@@ -1,0 +1,15 @@
+.stats .container {
+  justify-content: space-between;
+  gap: 20px;
+}
+
+.stats__card {
+  width: calc(100% / 3 - 60px);
+  max-height: 142px;
+}
+
+.stats__card__value {
+  font-size: 27px;
+  margin-top: 12px;
+  margin-bottom: 16px;
+}

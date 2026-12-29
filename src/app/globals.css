@@ -1,7 +1,7 @@
 :root {
   color-scheme: light;
   --color-canvas: #f5f7fb;
-  --color-links: #EEF2FF;
+  --color-links: #eef2ff;
   --color-surface: #ffffff;
   --color-surface-muted: #f8faff;
   --color-border: #e7ebf2;
@@ -56,9 +56,7 @@ body {
 
 .container {
   width: 100%;
-  max-width: 1200px;
-  margin: 0 auto;
-  padding: 0 16px;
+  max-width: 1128px;
 }
 
 button,
@@ -605,4 +603,13 @@ a {
   color: var(--color-text);
   text-decoration: none;
   font-size: 14px;
+}
+
+main {
+  padding-top: 28px;
+  width: 100%;
+}
+
+.site-wrapper {
+  gap: 36px;
 }
