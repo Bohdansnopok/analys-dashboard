@@ -1,6 +1,10 @@
 "use client";
 
-import { useState } from "react";
+import {
+  DASHBOARD_PERIODS,
+  type DashboardPeriod,
+  useDashboardPeriod,
+} from "@/components/dashboard-period/dashboard-period";
 import "./revenue-chart.css";
 
 export type RevenueDataPoint = {
@@ -14,14 +18,8 @@ export type OrderStatusDatum = {
   kind: "completed" | "processing" | "pending";
 };
 
-type RevenuePeriod =
-  | "Last 7 days"
-  | "Last 30 days"
-  | "Last 90 days"
-  | "This year";
-
 type RevenueChartProps = {
-  data?: Partial<Record<RevenuePeriod, RevenueDataPoint[]>>;
+  data?: Partial<Record<DashboardPeriod, RevenueDataPoint[]>>;
   orderStatuses?: OrderStatusDatum[];
 };
 
@@ -36,7 +34,7 @@ type StatusSegment = OrderStatusDatum & {
   percentage: number;
 };
 
-const defaultData: Record<RevenuePeriod, RevenueDataPoint[]> = {
+const defaultData: Record<DashboardPeriod, RevenueDataPoint[]> = {
   "Last 7 days": [
     { label: "May 24", revenue: 4800 },
     { label: "May 25", revenue: 5600 },
@@ -211,8 +209,7 @@ export default function RevenueChart({
   data = {},
   orderStatuses = defaultOrderStatuses,
 }: RevenueChartProps) {
-  const [selectedPeriod, setSelectedPeriod] =
-    useState<RevenuePeriod>("Last 30 days");
+  const { period: selectedPeriod, setPeriod } = useDashboardPeriod();
   const points = data[selectedPeriod] ?? defaultData[selectedPeriod];
   const maximumRevenue = Math.max(
     ...points.map((point) => point.revenue),
@@ -261,10 +258,10 @@ export default function RevenueChart({
               className="revenue-chart__period"
               value={selectedPeriod}
               onChange={(event) =>
-                setSelectedPeriod(event.target.value as RevenuePeriod)
+                setPeriod(event.target.value as DashboardPeriod)
               }
             >
-              {Object.keys(defaultData).map((period) => (
+              {DASHBOARD_PERIODS.map((period) => (
                 <option key={period} value={period}>
                   {period}
                 </option>

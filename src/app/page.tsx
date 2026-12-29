@@ -1,6 +1,7 @@
-import RevenueChart from "@/components/revenue-chart/revenue-chart";
 import Stats from "@/components/stats/stats";
 import "./page.css";
+import RevenueChart from "@/components/revenue-chart/revenue-chart";
+import RecentOrders from "@/components/recent-orders/recent-orders";
 
 export default function Home() {
   return (
@@ -12,6 +13,7 @@ export default function Home() {
       >
         <RevenueChart />
       </section>
+      <RecentOrders />
     </div>
   );
 }

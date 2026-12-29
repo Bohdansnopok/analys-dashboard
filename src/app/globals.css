@@ -35,6 +35,7 @@
 }
 
 html {
+  height: 100%;
   min-width: 320px;
   min-height: 100%;
   background: var(--color-canvas);
@@ -44,8 +45,10 @@ html {
 }
 
 body {
+  height: 100%;
   margin: 0;
   padding: 0;
+  overflow: hidden;
   background: var(--color-canvas);
   color: var(--color-text);
   font-family: var(--font-sans);
@@ -606,10 +609,20 @@ a {
 }
 
 main {
+  min-width: 0;
+  min-height: 0;
+  flex: 1 1 auto;
+  overflow-x: hidden;
+  overflow-y: auto;
+  overscroll-behavior-y: contain;
   padding-top: 28px;
   width: 100%;
 }
 
 .site-wrapper {
+  height: 100vh;
+  height: 100dvh;
+  min-height: 0;
+  overflow: hidden;
   gap: 36px;
 }

@@ -3,6 +3,7 @@ import { Geist, Geist_Mono } from "next/font/google";
 import "./globals.css";
 import Sidebar from "@/components/sidebar/sidebar";
 import Header from "@/components/header/header";
+import { DashboardPeriodProvider } from "@/components/dashboard-period/dashboard-period";
 
 const geistSans = Geist({
   variable: "--font-geist-sans",
@@ -23,13 +24,15 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
     <html lang="en" className={`${geistSans.variable} ${geistMono.variable}`}>
       <body>
-        <div className="site-wrapper flex">
-          <Sidebar />
-          <main>
-            <Header />
-            {children}
-          </main>
-        </div>
+        <DashboardPeriodProvider>
+          <div className="site-wrapper flex">
+            <Sidebar />
+            <main>
+              <Header />
+              {children}
+            </main>
+          </div>
+        </DashboardPeriodProvider>
       </body>
     </html>
   );

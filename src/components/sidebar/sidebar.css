@@ -3,8 +3,7 @@
   flex-direction: column;
   padding: 26px 16px;
   background-color: var(--color-surface);
-  min-height: 100vh;
-  height: 100%;
+  height: 100vh;
 
   .workspace {
     margin-bottom: 30px;
@@ -51,6 +50,10 @@
 .sidebar__foot {
   margin-top: auto;
   padding-top: 24px;
+}
+
+.sidebar__profile-actions {
+  position: relative;
 }
 
 .sidebar__profile {
@@ -129,6 +132,95 @@
   height: 4px;
   border-radius: 50%;
   background: var(--color-text-muted);
+}
+
+.sidebar__profile-dropdown {
+  position: absolute;
+  z-index: 20;
+  right: 0;
+  bottom: calc(100% + 8px);
+  width: 168px;
+  padding: 5px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-panel);
+  background: var(--color-surface);
+  box-shadow: var(--shadow-popover);
+}
+
+.sidebar__profile-dropdown-item {
+  width: 100%;
+  padding: 8px 10px;
+  border: 0;
+  border-radius: var(--radius-control);
+  background: transparent;
+  color: var(--color-text);
+  text-align: left;
+  font-size: 12px;
+}
+
+.sidebar__profile-dropdown-item:hover {
+  background: var(--color-surface-muted);
+}
+
+.sidebar__profile-editor-layer {
+  position: fixed;
+  z-index: 100;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  padding: 20px;
+}
+
+.sidebar__profile-editor-backdrop {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  border: 0;
+  background: rgb(32 40 58 / 36%);
+  cursor: default;
+}
+
+.sidebar__profile-editor {
+  position: relative;
+  z-index: 1;
+  width: min(100%, 380px);
+  padding: 22px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-panel);
+  background: var(--color-surface);
+  box-shadow: var(--shadow-popover);
+}
+
+.sidebar__profile-editor-heading h2 {
+  font-size: 17px;
+}
+
+.sidebar__profile-editor-heading p {
+  margin-top: 4px;
+  color: var(--color-text-secondary);
+  font-size: 12px;
+}
+
+.sidebar__profile-editor-form {
+  display: grid;
+  gap: 14px;
+  margin-top: 18px;
+}
+
+.sidebar__profile-editor-field {
+  display: grid;
+  gap: 6px;
+  color: var(--color-text-secondary);
+  font-size: 11px;
+  font-weight: 600;
+}
+
+.sidebar__profile-editor-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-top: 4px;
 }
 
 @media (max-width: 480px) {
