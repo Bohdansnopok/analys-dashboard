@@ -12,7 +12,7 @@ const currency = (value: number) => new Intl.NumberFormat("en-US", { style: "cur
 export default function AnalyticsPage() {
   const { data } = useDashboardData();
   const financial = data.financial;
-  const net = financial.income - financial.expenses;
+  const net = financial.netIncome;
   const expenseShare = financial.income > 0 ? Math.round(financial.expenses / financial.income * 100) : 0;
   const financialMetrics = [
     { title: "Total income", value: currency(financial.income), percentage: financial.target > 0 ? Math.min(100, Math.round(financial.income / financial.target * 100)) : 0, centerValue: `${(financial.income / 1000).toFixed(1)}k`, centerLabel: "income", detail: `${financial.target ? Math.round(financial.income / financial.target * 100) : 0}% of ${currency(financial.target)} target`, change: financial.incomeChange, note: "Gross revenue received", color: "var(--color-primary)", changeClass: "is-success" },

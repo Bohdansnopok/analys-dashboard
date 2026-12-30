@@ -28,6 +28,18 @@ export type ProductRecord = {
 export type RevenueSourceRecord = { id: string; name: string; amount: number };
 export type ExpenseCategoryRecord = { id: string; name: string; amount: number };
 export type RevenuePoint = { id: string; date: string; revenue: number };
+export type IncomeRecord = {
+  id: string;
+  date: string;
+  category: string;
+  amount: number;
+  paymentMethod: string;
+  payee: string;
+  details: string;
+  periods: ReportPeriod[];
+  inLast30Days: boolean;
+};
+export type ExpenseRecord = IncomeRecord;
 export type AdminNote = {
   id: string;
   recordType: string;
@@ -52,6 +64,7 @@ export type DashboardData = {
   financial: {
     income: number;
     expenses: number;
+    netIncome: number;
     target: number;
     incomeChange: string;
     expenseChange: string;
@@ -61,6 +74,8 @@ export type DashboardData = {
   revenueSources: RevenueSourceRecord[];
   expenses: ExpenseCategoryRecord[];
   revenuePoints: RevenuePoint[];
+  incomeRecords: IncomeRecord[];
+  expenseRecords: ExpenseRecord[];
   notes: AdminNote[];
   orders: OrderRecord[];
 };
@@ -72,7 +87,7 @@ export const defaultDashboardData: DashboardData = {
     "Last 90 days": { revenue: 71240, orders: 3864, customers: 612, average: 18.44, change: "+10.2%", ordersChange: "+8.2%", customersChange: "+5.4%", averageChange: "−1.2%" },
     "This year": { revenue: 186420, orders: 10284, customers: 1486, average: 18.12, change: "+14.6%", ordersChange: "+9.8%", customersChange: "+7.3%", averageChange: "−0.6%" },
   },
-  financial: { income: 48294, expenses: 21730, target: 56000, incomeChange: "+12.8%", expenseChange: "−3.2%", netChange: "+19.6%" },
+  financial: { income: 0, expenses: 21730, netIncome: 26564, target: 56000, incomeChange: "+12.8%", expenseChange: "−3.2%", netChange: "+19.6%" },
   products: [
     { name: "Everyday backpack", category: "Accessories", sku: "BP-104", units: 284, revenue: 8520, change: "+18.4%" },
     { name: "Ceramic travel mug", category: "Home & living", sku: "MG-208", units: 216, revenue: 6264, change: "+9.6%" },
@@ -80,9 +95,9 @@ export const defaultDashboardData: DashboardData = {
     { name: "Canvas weekend tote", category: "Bags", sku: "BG-022", units: 168, revenue: 5040, change: "+6.1%" },
   ],
   revenueSources: [
-    { id: "source-online", name: "Online store", amount: 31840 },
-    { id: "source-marketplace", name: "Marketplace", amount: 11490 },
-    { id: "source-retail", name: "Retail / in person", amount: 4964 },
+    { id: "source-online", name: "Online store", amount: 0 },
+    { id: "source-marketplace", name: "Marketplace", amount: 0 },
+    { id: "source-retail", name: "Retail / in person", amount: 0 },
   ],
   expenses: [
     { id: "expense-inventory", name: "Inventory & supplies", amount: 12240 },
@@ -91,6 +106,8 @@ export const defaultDashboardData: DashboardData = {
     { id: "expense-refunds", name: "Refunds & adjustments", amount: 1990 },
   ],
   revenuePoints: [],
+  incomeRecords: [],
+  expenseRecords: [],
   notes: [
     { id: "note-order-2047", recordType: "Order", relatedRecord: "ORD-2047 · Sarah Johnson", body: "Payment confirmation is still pending. Check processor status before changing the order.", createdAt: Date.UTC(2025, 4, 29), createdBy: "admin" },
     { id: "note-product-bp104", recordType: "Product", relatedRecord: "Everyday backpack · BP-104", body: "Backpack sales are up this period. Confirm the next supplier restock.", createdAt: Date.UTC(2025, 4, 28), createdBy: "admin" },
@@ -127,11 +144,30 @@ function mergeStoredData(value: unknown): DashboardData {
     ...defaultDashboardData,
     ...stored,
     periodMetrics: { ...defaultDashboardData.periodMetrics, ...stored.periodMetrics },
-    financial: { ...defaultDashboardData.financial, ...stored.financial },
     products: Array.isArray(stored.products) ? stored.products : defaultDashboardData.products,
-    revenueSources: Array.isArray(stored.revenueSources) ? stored.revenueSources : defaultDashboardData.revenueSources,
+    revenueSources: (() => {
+      const incomeRecords = Array.isArray(stored.incomeRecords) ? stored.incomeRecords : [];
+      const existing = Array.isArray(stored.revenueSources) ? stored.revenueSources : defaultDashboardData.revenueSources;
+      const sources = existing.map((source) => ({ ...source, amount: 0 }));
+      for (const record of incomeRecords) {
+        if (!record.inLast30Days) continue;
+        const source = sources.find((item) => item.name === record.category);
+        if (source) source.amount += record.amount;
+        else sources.push({ id: `income-${record.id}`, name: record.category, amount: record.amount });
+      }
+      return sources;
+    })(),
     expenses: Array.isArray(stored.expenses) ? stored.expenses : defaultDashboardData.expenses,
     revenuePoints: Array.isArray(stored.revenuePoints) ? stored.revenuePoints : [],
+    incomeRecords: Array.isArray(stored.incomeRecords) ? stored.incomeRecords : [],
+    expenseRecords: Array.isArray(stored.expenseRecords) ? stored.expenseRecords : [],
+    financial: {
+      ...defaultDashboardData.financial,
+      ...stored.financial,
+      income: Array.isArray(stored.incomeRecords)
+        ? stored.incomeRecords.filter((record) => record.inLast30Days).reduce((sum, record) => sum + record.amount, 0)
+        : 0,
+    },
     notes: Array.isArray(stored.notes) ? stored.notes : defaultDashboardData.notes,
     orders: Array.isArray(stored.orders) ? stored.orders : defaultDashboardData.orders,
   };
