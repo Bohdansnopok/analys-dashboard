@@ -1,10 +1,12 @@
 "use client";
 
-import { useEffect, useState, type FormEvent } from "react";
+import { startTransition, useEffect, useState, type FormEvent } from "react";
 import {
   useDashboardSettings,
   type DashboardSettings,
 } from "@/components/dashboard-settings/dashboard-settings";
+import { useAccountProfile } from "@/components/account-profile/account-profile";
+import { changeAccountPassword, updateAccountProfile } from "@/app/admin/actions";
 import "./settings.css";
 
 type ToggleKey = "orderUpdates" | "lowInventoryAlerts" | "weeklySummary";
@@ -34,12 +36,23 @@ function SettingSwitch({
 
 export default function SettingsPage() {
   const { settings, updateSettings } = useDashboardSettings();
+  const account = useAccountProfile();
+  const [accountUsername, setAccountUsername] = useState(account.profile.username);
+  const [accountEmail, setAccountEmail] = useState(account.profile.email ?? "");
+  const [accountError, setAccountError] = useState("");
   const [draft, setDraft] = useState<DashboardSettings>(settings);
   const [saved, setSaved] = useState(false);
   const [passwordDialogOpen, setPasswordDialogOpen] = useState(false);
   const [passwordNotice, setPasswordNotice] = useState("");
+  const [passwordError, setPasswordError] = useState("");
+  const [currentPassword, setCurrentPassword] = useState("");
+  const [newPassword, setNewPassword] = useState("");
+  const [confirmPassword, setConfirmPassword] = useState("");
+  const [passwordPending, setPasswordPending] = useState(false);
 
-  useEffect(() => setDraft(settings), [settings]);
+  useEffect(() => {
+    startTransition(() => setDraft(settings));
+  }, [settings]);
 
   function updateDraft<Key extends keyof DashboardSettings>(
     key: Key,
@@ -49,9 +62,16 @@ export default function SettingsPage() {
     setSaved(false);
   }
 
-  function saveSettings(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    updateSettings(draft);
+  async function saveSettings() {
+    setAccountError("");
+    const result = await updateAccountProfile({ username: accountUsername, email: accountEmail });
+    if (!result.profile) {
+      setAccountError(result.error ?? "Could not update your account profile.");
+      setSaved(false);
+      return;
+    }
+    account.setProfile(result.profile);
+    updateSettings({ ...draft, profileEmail: result.profile.email ?? "", profileName: draft.profileName.trim() || result.profile.username });
     setSaved(true);
   }
 
@@ -59,8 +79,41 @@ export default function SettingsPage() {
     updateDraft(key, !draft[key]);
   }
 
+  async function savePassword(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    setPasswordError("");
+    setPasswordNotice("");
+    if (newPassword !== confirmPassword) {
+      setPasswordError("The new passwords do not match.");
+      return;
+    }
+    setPasswordPending(true);
+    try {
+      const result = await changeAccountPassword({ currentPassword, newPassword });
+      if (!result.success) {
+        setPasswordError(result.error ?? "Could not update your password.");
+        return;
+      }
+      setCurrentPassword("");
+      setNewPassword("");
+      setConfirmPassword("");
+      setPasswordNotice("Password updated.");
+    } finally {
+      setPasswordPending(false);
+    }
+  }
+
+  function closePasswordDialog() {
+    setPasswordDialogOpen(false);
+    setPasswordError("");
+    setPasswordNotice("");
+    setCurrentPassword("");
+    setNewPassword("");
+    setConfirmPassword("");
+  }
+
   return (
-    <form className="settings container" onSubmit={saveSettings}>
+    <div className="settings container">
       <section className="panel settings__profile" aria-labelledby="settings-profile-title">
         <div className="section-heading">
           <div>
@@ -68,7 +121,7 @@ export default function SettingsPage() {
             <p>Personal details associated with your account</p>
           </div>
           <span className="settings__avatar" aria-hidden="true">
-            {settings.profileName.split(/\s+/).filter(Boolean).slice(0, 2).map((part) => part[0]).join("").toUpperCase()}
+            {accountUsername.slice(0, 2).toUpperCase()}
           </span>
         </div>
         <div className="settings__form-grid">
@@ -77,8 +130,12 @@ export default function SettingsPage() {
             <input className="field" value={draft.profileName} onChange={(event) => updateDraft("profileName", event.target.value)} />
           </label>
           <label className="settings__field">
+            <span>Username</span>
+            <input className="field" value={accountUsername} minLength={3} maxLength={32} pattern="[A-Za-z0-9._-]{3,32}" required onChange={(event) => { setAccountUsername(event.target.value); setSaved(false); }} />
+          </label>
+          <label className="settings__field">
             <span>Email address</span>
-            <input className="field" type="email" value={draft.profileEmail} onChange={(event) => updateDraft("profileEmail", event.target.value)} />
+            <input className="field" type="email" value={accountEmail} maxLength={254} onChange={(event) => { setAccountEmail(event.target.value); setSaved(false); }} />
           </label>
           <label className="settings__field">
             <span>Phone number</span>
@@ -159,32 +216,37 @@ export default function SettingsPage() {
         </div>
         <div className="settings__security-row">
           <div><strong>Password</strong><p>Change the password used to sign in</p></div>
-          <button className="button" type="button" onClick={() => { setPasswordNotice(""); setPasswordDialogOpen(true); }}>Change password</button>
+          <button className="button" type="button" onClick={() => { setPasswordNotice(""); setPasswordError(""); setPasswordDialogOpen(true); }}>Change password</button>
         </div>
       </section>
 
       <div className="settings__actions">
+        {accountError && <span className="settings__error" role="alert">{accountError}</span>}
         {saved && <span className="settings__saved" role="status">Settings saved</span>}
-        <button className="button" type="button" onClick={() => { setDraft(settings); setSaved(false); }}>Discard changes</button>
-        <button className="button is-primary" type="submit">Save changes</button>
+        <button className="button" type="button" onClick={() => { setDraft(settings); setAccountUsername(account.profile.username); setAccountEmail(account.profile.email ?? ""); setAccountError(""); setSaved(false); }}>Discard changes</button>
+        <button className="button is-primary" type="button" onClick={() => void saveSettings()}>Save changes</button>
       </div>
 
       {passwordDialogOpen && (
         <div className="settings__dialog-layer">
-          <button className="settings__dialog-backdrop" type="button" aria-label="Close change password dialog" onClick={() => setPasswordDialogOpen(false)} />
+          <button className="settings__dialog-backdrop" type="button" aria-label="Close change password dialog" onClick={closePasswordDialog} />
           <section className="settings__dialog panel" role="dialog" aria-modal="true" aria-labelledby="settings-password-title">
             <h2 id="settings-password-title">Change password</h2>
-            <p>Enter a new password for your account.</p>
-            <label className="settings__field"><span>New password</span><input className="field" type="password" autoComplete="new-password" /></label>
-            <label className="settings__field"><span>Confirm password</span><input className="field" type="password" autoComplete="new-password" /></label>
-            {passwordNotice && <p className="settings__saved" role="status">{passwordNotice}</p>}
-            <div className="settings__dialog-actions">
-              <button className="button" type="button" onClick={() => setPasswordDialogOpen(false)}>Cancel</button>
-              <button className="button is-primary" type="button" onClick={() => setPasswordNotice("Password update is not connected yet.")}>Update password</button>
-            </div>
+            <p>Confirm your current password, then choose a new one.</p>
+            <form className="settings__password-form" onSubmit={savePassword}>
+              <label className="settings__field"><span>Current password</span><input className="field" type="password" autoComplete="current-password" minLength={4} maxLength={128} required value={currentPassword} onChange={(event) => setCurrentPassword(event.target.value)} /></label>
+              <label className="settings__field"><span>New password</span><input className="field" type="password" autoComplete="new-password" minLength={4} maxLength={128} required value={newPassword} onChange={(event) => setNewPassword(event.target.value)} /></label>
+              <label className="settings__field"><span>Confirm new password</span><input className="field" type="password" autoComplete="new-password" minLength={4} maxLength={128} required value={confirmPassword} onChange={(event) => setConfirmPassword(event.target.value)} /></label>
+              {passwordError && <p className="settings__error" role="alert">{passwordError}</p>}
+              {passwordNotice && <p className="settings__saved" role="status">{passwordNotice}</p>}
+              <div className="settings__dialog-actions">
+                <button className="button" type="button" onClick={closePasswordDialog}>Close</button>
+                <button className="button is-primary" type="submit" disabled={passwordPending}>{passwordPending ? "Updating…" : "Update password"}</button>
+              </div>
+            </form>
           </section>
         </div>
       )}
-    </form>
+    </div>
   );
 }

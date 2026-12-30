@@ -16,16 +16,18 @@ import {
   isRateLimited,
   recordFailedAttempts,
   type AdminAccount,
+  updateAdminPassword,
 } from "@/lib/admin-db";
 
 const SESSION_COOKIE = "admin_session";
-const SESSION_DURATION_SECONDS = 60 * 60 * 8;
+const SESSION_DURATION_SECONDS = 60 * 60 * 24 * 30;
 const PASSWORD_KEY_LENGTH = 64;
 const DUMMY_SALT = Buffer.alloc(16, 0x7a);
 
-type AdminProfile = {
+export type AdminProfile = {
   id: string;
   username: string;
+  email: string | null;
 };
 
 function getSessionSecret() {
@@ -56,18 +58,19 @@ function derivePasswordKey(password: string, salt: Buffer) {
   });
 }
 
-export async function registerAdminAccount(username: string, password: string) {
+export async function registerAdminAccount(username: string, email: string, password: string) {
   const salt = randomBytes(16);
   const passwordHash = await derivePasswordKey(password, salt);
   const account: AdminAccount = {
     id: randomUUID(),
     username,
+    email,
     passwordSalt: salt.toString("base64url"),
     passwordHash: passwordHash.toString("base64url"),
     createdAt: Date.now(),
   };
 
-  return insertAdminAccount(account) ? { id: account.id, username } : null;
+  return insertAdminAccount(account) ? { id: account.id, username, email } : null;
 }
 
 export async function verifyAdminCredentials(
@@ -85,8 +88,29 @@ export async function verifyAdminCredentials(
   const passwordsMatch = timingSafeEqual(candidateHash, expectedHash);
 
   return account && passwordsMatch
-    ? { id: account.id, username: account.username }
+    ? { id: account.id, username: account.username, email: account.email }
     : null;
+}
+
+export async function changeAdminAccountPassword(
+  accountId: string,
+  currentPassword: string,
+  newPassword: string,
+): Promise<"updated" | "invalid-current-password" | "account-not-found"> {
+  const account = findAdminById(accountId, Date.now() + 1);
+  if (!account) return "account-not-found";
+  if (!(await verifyAdminCredentials(account.username, currentPassword))) {
+    return "invalid-current-password";
+  }
+
+  const salt = randomBytes(16);
+  const passwordHash = await derivePasswordKey(newPassword, salt);
+  const updated = updateAdminPassword(
+    accountId,
+    salt.toString("base64url"),
+    passwordHash.toString("base64url"),
+  );
+  return updated ? "updated" : "account-not-found";
 }
 
 function signSession(payload: string, secret: string) {
@@ -129,11 +153,12 @@ export async function createAdminSession(userId: string) {
   const value = `${payload}.${signSession(payload, secret)}`;
   const cookieStore = await cookies();
 
+  cookieStore.set(SESSION_COOKIE, "", { path: "/admin", maxAge: 0 });
   cookieStore.set(SESSION_COOKIE, value, {
     httpOnly: true,
     secure: process.env.NODE_ENV === "production",
     sameSite: "strict",
-    path: "/admin",
+    path: "/",
     maxAge: SESSION_DURATION_SECONDS,
     priority: "high",
   });
@@ -141,13 +166,15 @@ export async function createAdminSession(userId: string) {
 
 export async function clearAdminSession() {
   const cookieStore = await cookies();
-  cookieStore.set(SESSION_COOKIE, "", {
-    httpOnly: true,
-    secure: process.env.NODE_ENV === "production",
-    sameSite: "strict",
-    path: "/admin",
-    maxAge: 0,
-  });
+  for (const path of ["/", "/admin"]) {
+    cookieStore.set(SESSION_COOKIE, "", {
+      httpOnly: true,
+      secure: process.env.NODE_ENV === "production",
+      sameSite: "strict",
+      path,
+      maxAge: 0,
+    });
+  }
 }
 
 export async function getAdminSessionUser(): Promise<AdminProfile | null> {
@@ -159,7 +186,7 @@ export async function getAdminSessionUser(): Promise<AdminProfile | null> {
   if (!session) return null;
 
   const account = findAdminById(session.userId, session.expiresAt);
-  return account ? { id: account.id, username: account.username } : null;
+  return account ? { id: account.id, username: account.username, email: account.email } : null;
 }
 
 export function getAuthRateLimitSubjects(

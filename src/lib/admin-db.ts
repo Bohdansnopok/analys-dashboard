@@ -7,6 +7,7 @@ import { dirname, join, resolve } from "node:path";
 export type AdminAccount = {
   id: string;
   username: string;
+  email: string | null;
   passwordSalt: string;
   passwordHash: string;
   createdAt: number;
@@ -43,6 +44,12 @@ export function getAdminDatabase() {
     );
   `);
 
+  const accountColumns = database.prepare("PRAGMA table_info(admin_accounts)").all() as Array<{ name: string }>;
+  if (!accountColumns.some((column) => column.name === "email")) {
+    database.exec("ALTER TABLE admin_accounts ADD COLUMN email TEXT");
+  }
+  database.exec("CREATE UNIQUE INDEX IF NOT EXISTS admin_accounts_email_unique ON admin_accounts (email COLLATE NOCASE) WHERE email IS NOT NULL AND email <> ''");
+
   try {
     chmodSync(filePath, 0o600);
   } catch {
@@ -57,18 +64,19 @@ export function getAdminDatabase() {
 export function findAdminByUsername(username: string) {
   return getAdminDatabase()
     .prepare(
-      `SELECT id, username, password_salt AS passwordSalt,
+      `SELECT id, username, email, password_salt AS passwordSalt,
               password_hash AS passwordHash, created_at AS createdAt
        FROM admin_accounts
-       WHERE username = ?`,
+       WHERE username = ? COLLATE NOCASE OR email = ? COLLATE NOCASE
+       LIMIT 1`,
     )
-    .get(username) as AdminAccount | undefined;
+    .get(username, username) as AdminAccount | undefined;
 }
 
 export function findAdminById(id: string, sessionExpiresAt: number) {
   return getAdminDatabase()
     .prepare(
-      `SELECT id, username, password_salt AS passwordSalt,
+      `SELECT id, username, email, password_salt AS passwordSalt,
               password_hash AS passwordHash, created_at AS createdAt
        FROM admin_accounts
        WHERE id = ? AND ? > CAST(strftime('%s', 'now') AS INTEGER) * 1000`,
@@ -76,13 +84,34 @@ export function findAdminById(id: string, sessionExpiresAt: number) {
     .get(id, sessionExpiresAt) as AdminAccount | undefined;
 }
 
+export function updateAdminAccountProfile(id: string, username: string, email: string | null) {
+  try {
+    const result = getAdminDatabase()
+      .prepare("UPDATE admin_accounts SET username = ?, email = ? WHERE id = ?")
+      .run(username, email, id);
+    return result.changes > 0;
+  } catch (error) {
+    if (error instanceof Error && "code" in error && error.code === "SQLITE_CONSTRAINT_UNIQUE") {
+      return false;
+    }
+    throw error;
+  }
+}
+
+export function updateAdminPassword(id: string, passwordSalt: string, passwordHash: string) {
+  const result = getAdminDatabase()
+    .prepare("UPDATE admin_accounts SET password_salt = ?, password_hash = ? WHERE id = ?")
+    .run(passwordSalt, passwordHash, id);
+  return result.changes > 0;
+}
+
 export function insertAdminAccount(account: AdminAccount) {
   try {
     getAdminDatabase()
       .prepare(
         `INSERT INTO admin_accounts
-          (id, username, password_salt, password_hash, created_at)
-         VALUES (@id, @username, @passwordSalt, @passwordHash, @createdAt)`,
+          (id, username, email, password_salt, password_hash, created_at)
+         VALUES (@id, @username, @email, @passwordSalt, @passwordHash, @createdAt)`,
       )
       .run(account);
     return true;

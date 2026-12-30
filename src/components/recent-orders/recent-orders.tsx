@@ -1,6 +1,7 @@
 "use client";
 
 import { createPortal } from "react-dom";
+import { useDashboardData } from "@/components/dashboard-data/dashboard-data";
 import { useEffect, useRef, useState, type MouseEvent } from "react";
 import "./recent-orders.css";
 
@@ -22,45 +23,6 @@ type OrderMenuPosition = {
   left: number;
 };
 
-const initialOrders: Order[] = [
-  {
-    id: "ORD-2048",
-    initials: "AM",
-    customer: "Alex Morgan",
-    date: "May 30, 2025",
-    amount: "$248.00",
-    status: "Completed",
-    avatarClass: "coral",
-  },
-  {
-    id: "ORD-2047",
-    initials: "SJ",
-    customer: "Sarah Johnson",
-    date: "May 29, 2025",
-    amount: "$129.50",
-    status: "Processing",
-    avatarClass: "lavender",
-  },
-  {
-    id: "ORD-2046",
-    initials: "DW",
-    customer: "Daniel Wilson",
-    date: "May 28, 2025",
-    amount: "$86.00",
-    status: "Completed",
-    avatarClass: "mint",
-  },
-  {
-    id: "ORD-2045",
-    initials: "EB",
-    customer: "Emma Brown",
-    date: "May 27, 2025",
-    amount: "$315.00",
-    status: "Pending",
-    avatarClass: "violet",
-  },
-];
-
 const statusClass: Record<OrderStatus, string> = {
   Completed: "success",
   Processing: "warning",
@@ -68,7 +30,12 @@ const statusClass: Record<OrderStatus, string> = {
 };
 
 export default function RecentOrders() {
-  const [orders] = useState(initialOrders);
+  const { data } = useDashboardData();
+  const orders: Order[] = data.orders.slice(0, 4).map((order) => ({
+    id: order.id, initials: order.initials, customer: order.customer,
+    date: new Intl.DateTimeFormat("en-US", { month: "short", day: "numeric", year: "numeric", timeZone: "UTC" }).format(new Date(`${order.date}T00:00:00Z`)),
+    amount: new Intl.NumberFormat("en-US", { style: "currency", currency: "USD" }).format(order.amount), status: order.status, avatarClass: order.avatarClass,
+  }));
   const [openOrderMenu, setOpenOrderMenu] = useState<OrderMenuPosition | null>(
     null,
   );

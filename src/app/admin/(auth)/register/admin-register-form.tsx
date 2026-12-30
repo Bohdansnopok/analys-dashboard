@@ -12,8 +12,8 @@ export default function AdminRegisterForm() {
     <section className="admin-login" aria-labelledby="admin-register-title">
       <div className="admin-login__heading">
         <span className="admin-login__eyebrow">MetricFlow</span>
-        <h2 id="admin-register-title">Create admin profile</h2>
-        <p>Choose a username and password for your own admin space.</p>
+        <h2 id="admin-register-title">Create account</h2>
+        <p>Choose a username and password for your MetricFlow workspace.</p>
       </div>
       <form className="admin-login__form" action={formAction}>
         <label className="admin-login__field" htmlFor="register-username">
@@ -31,6 +31,10 @@ export default function AdminRegisterForm() {
             autoFocus
             aria-describedby={state.error ? "admin-register-error" : undefined}
           />
+        </label>
+        <label className="admin-login__field" htmlFor="register-email">
+          <span>Email</span>
+          <input className="field" id="register-email" name="email" type="email" autoComplete="email" maxLength={254} required />
         </label>
         <label className="admin-login__field" htmlFor="register-password">
           <span>Password</span>
@@ -65,11 +69,11 @@ export default function AdminRegisterForm() {
           type="submit"
           disabled={isPending}
         >
-          {isPending ? "Creating…" : "Create profile"}
+          {isPending ? "Creating…" : "Create account"}
         </button>
       </form>
       <p className="admin-login__switch">
-        Already registered? <Link href="/admin/login">Sign in</Link>
+        Already registered? <Link href="/login">Sign in</Link>
       </p>
     </section>
   );

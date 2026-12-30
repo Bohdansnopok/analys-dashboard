@@ -1,5 +1,5 @@
 import AdminOrdersTable from "@/app/admin/(protected)/orders-table";
-import "../admin/admin.css";
+import "../../admin/admin.css";
 import Stats from "@/components/stats/stats";
 import "./orders.css";
 

@@ -1,22 +1,27 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { startTransition, useEffect, useRef, useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useDashboardSettings } from "@/components/dashboard-settings/dashboard-settings";
+import { useOptionalAccountProfile } from "@/components/account-profile/account-profile";
+import { updateAccountProfile } from "@/app/admin/actions";
 import "./sidebar.css";
 import logo from "../../../public/logo.svg";
 
 export default function Sidebar() {
   const pathname = usePathname();
   const { settings, updateSettings } = useDashboardSettings();
-  const profileName = settings.profileName;
+  const accountContext = useOptionalAccountProfile();
+  const profileName = accountContext?.profile.username ?? settings.profileName;
+  const profileEmail = accountContext ? accountContext.profile.email ?? "" : settings.profileEmail;
   const profileRole = settings.profileRole;
   const [draftName, setDraftName] = useState(profileName);
   const [draftRole, setDraftRole] = useState(profileRole);
-  const [draftEmail, setDraftEmail] = useState(settings.profileEmail);
+  const [draftEmail, setDraftEmail] = useState(profileEmail);
   const [draftPhone, setDraftPhone] = useState(settings.profilePhone);
+  const [profileError, setProfileError] = useState("");
   const [profileMenuOpen, setProfileMenuOpen] = useState(false);
   const [profileEditorOpen, setProfileEditorOpen] = useState(false);
   const [mobileOpen, setMobileOpen] = useState(false);
@@ -56,26 +61,34 @@ export default function Sidebar() {
   }, []);
 
   useEffect(() => {
-    setMobileOpen(false);
+    startTransition(() => setMobileOpen(false));
   }, [pathname]);
 
   function openProfileEditor() {
     setDraftName(profileName);
     setDraftRole(profileRole);
-    setDraftEmail(settings.profileEmail);
+    setDraftEmail(profileEmail);
     setDraftPhone(settings.profilePhone);
+    setProfileError("");
     setProfileMenuOpen(false);
     setProfileEditorOpen(true);
   }
 
-  function saveProfile(event: React.FormEvent<HTMLFormElement>) {
+  async function saveProfile(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    updateSettings({
-      profileName: draftName.trim() || profileName,
-      profileRole: draftRole.trim() || profileRole,
-      profileEmail: draftEmail.trim() || settings.profileEmail,
-      profilePhone: draftPhone.trim(),
-    });
+    const username = draftName.trim();
+    const email = draftEmail.trim();
+    if (accountContext) {
+      const result = await updateAccountProfile({ username, email });
+      if (!result.profile) {
+        setProfileError(result.error ?? "Could not update the account profile.");
+        return;
+      }
+      accountContext.setProfile(result.profile);
+      updateSettings({ profileName: username, profileRole: draftRole.trim() || profileRole, profileEmail: email, profilePhone: draftPhone.trim() });
+    } else {
+      updateSettings({ profileName: username || profileName, profileRole: draftRole.trim() || profileRole, profileEmail: email || settings.profileEmail, profilePhone: draftPhone.trim() });
+    }
     setProfileEditorOpen(false);
   }
 
@@ -154,6 +167,15 @@ export default function Sidebar() {
         >
           <span>Settings</span>
         </Link>
+
+        <Link
+          href="/admin"
+          className={navClassName("/admin")}
+          aria-current={pathname === "/admin" ? "page" : undefined}
+          onClick={() => setMobileOpen(false)}
+        >
+          <span>Admin</span>
+        </Link>
       </div>
 
       <div className="sidebar__foot">
@@ -218,11 +240,14 @@ export default function Sidebar() {
               onSubmit={saveProfile}
             >
               <label className="sidebar__profile-editor-field">
-                <span>Name</span>
+                <span>Username</span>
                 <input
                   className="field"
                   autoFocus
                   value={draftName}
+                  minLength={3}
+                  maxLength={32}
+                  required
                   onChange={(event) => setDraftName(event.target.value)}
                 />
               </label>
@@ -240,6 +265,7 @@ export default function Sidebar() {
                   className="field"
                   type="email"
                   value={draftEmail}
+                  maxLength={254}
                   onChange={(event) => setDraftEmail(event.target.value)}
                 />
               </label>
@@ -252,6 +278,7 @@ export default function Sidebar() {
                   onChange={(event) => setDraftPhone(event.target.value)}
                 />
               </label>
+              {profileError && <p className="sidebar__profile-editor-error" role="alert">{profileError}</p>}
               <div className="sidebar__profile-editor-actions">
                 <button
                   className="button"

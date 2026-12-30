@@ -1,9 +1,5 @@
-import AdminLoginForm from "./admin-login-form";
+import { redirect } from "next/navigation";
 
-export default function AdminLoginPage() {
-  return (
-    <div className="admin-auth-page">
-      <AdminLoginForm />
-    </div>
-  );
+export default function AdminLoginRedirect() {
+  redirect("/login");
 }

@@ -1,28 +1,15 @@
-import { Suspense, type ReactNode } from "react";
-import { redirect } from "next/navigation";
-import { connection } from "next/server";
-import { getAdminSessionUser } from "@/lib/admin-auth";
+import Sidebar from "@/components/sidebar/sidebar";
+import Header from "@/components/header/header";
+import type { ReactNode } from "react";
 
-export const instant = false;
-
-async function AdminGuard({ children }: { children: ReactNode }) {
-  await connection();
-
-  if (!(await getAdminSessionUser())) {
-    redirect("/admin/login");
-  }
-
-  return children;
-}
-
-export default function ProtectedAdminLayout({
-  children,
-}: {
-  children: ReactNode;
-}) {
+export default function AdminLayout({ children }: { children: ReactNode }) {
   return (
-    <Suspense fallback={null}>
-      <AdminGuard>{children}</AdminGuard>
-    </Suspense>
+    <div className="site-wrapper flex">
+      <Sidebar />
+      <main>
+        <Header />
+        {children}
+      </main>
+    </div>
   );
 }

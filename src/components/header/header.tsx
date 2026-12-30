@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { usePathname } from "next/navigation";
+import { logoutAdmin } from "@/app/admin/actions";
 import {
   DASHBOARD_PERIODS,
   useDashboardPeriod,
@@ -80,8 +81,9 @@ export default function Header() {
           <h1 className="header__title">{currentPage.title}</h1>
           <p className="header__subtitle">{currentPage.subtitle}</p>
         </div>
-        {!isAdminRoute && pathname !== "/settings" && (
-          <div className="header__actions" ref={actionsRef}>
+        <div className="header__actions" ref={actionsRef}>
+          {!isAdminRoute && pathname !== "/settings" && <>
+
             <div className="header__menu-wrap">
               <button
                 className="button header__range"
@@ -175,8 +177,11 @@ export default function Header() {
                 </div>
               )}
             </div>
-          </div>
-        )}
+          </>}
+          {!isAdminRoute && <form action={logoutAdmin}>
+            <button className="button header__logout" type="submit">Sign out</button>
+          </form>}
+        </div>
       </div>
     </header>
   );

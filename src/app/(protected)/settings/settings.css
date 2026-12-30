@@ -110,6 +110,13 @@
   font-weight: 600;
 }
 
+.settings__error {
+  margin-right: auto;
+  color: var(--color-danger);
+  font-size: 11px;
+  font-weight: 600;
+}
+
 .settings__dialog-layer {
   position: fixed;
   z-index: 100;
@@ -176,4 +183,9 @@
   .settings__actions {
     flex-wrap: wrap;
   }
+}
+
+.settings__password-form {
+  display: grid;
+  gap: 12px;
 }

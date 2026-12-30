@@ -123,3 +123,17 @@
     justify-content: space-between;
   }
 }
+
+
+.header__logout {
+  min-height: 34px;
+  padding-inline: 12px;
+  white-space: nowrap;
+}
+
+@media (max-width: 560px) {
+  .header__logout {
+    padding-inline: 9px;
+    font-size: 11px;
+  }
+}

@@ -16,17 +16,17 @@ bun dev
 
 Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
 
-## Admin profiles
+## Accounts and access
 
-Copy `.env.example` to `.env.local` and set `ADMIN_SESSION_SECRET` to a random secret of at least 32 characters. Generate one with:
+Set `ADMIN_SESSION_SECRET` to a random secret of at least 32 characters. Generate one with:
 
 ```bash
 openssl rand -base64 32
 ```
 
-Start the app and open `/admin/register` to create a profile with a unique username and password. Passwords must be at least 4 characters; longer passwords are strongly recommended. Password hashes and profiles are stored in SQLite at `.data/admin.sqlite` by default. Set `ADMIN_DATABASE_PATH` to use another writable path.
+People can create an account at `/register` and sign in at `/login` with their username or email and password. Passwords are hashed before storage; new accounts require at least 4 characters. Existing username-only accounts remain valid and can still sign in by username. Account records live in the local SQLite file `.data/admin.sqlite` and remain there across app restarts. No external database service is needed for local use.
 
-The SQLite file is local persistent storage and is not suitable for serverless deployments with an ephemeral filesystem. Use a managed database and shared persistent rate limiting before exposing the app publicly. Keep `.env.local` and the database file private.
+The dashboard pages require a signed-in account. The admin panel at `/admin` is open without signing in. Keep `.env.local` and `.data/admin.sqlite` private. The local SQLite file requires persistent writable storage when deploying the app.
 
 You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
 

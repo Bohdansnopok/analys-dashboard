@@ -1,9 +1,5 @@
-import AdminRegisterForm from "./admin-register-form";
+import { redirect } from "next/navigation";
 
-export default function AdminRegisterPage() {
-  return (
-    <div className="admin-auth-page">
-      <AdminRegisterForm />
-    </div>
-  );
+export default function AdminRegisterRedirect() {
+  redirect("/register");
 }

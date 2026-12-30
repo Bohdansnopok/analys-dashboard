@@ -1,306 +1,75 @@
-import { logoutAdmin } from "../actions";
-import { getAdminSessionUser } from "@/lib/admin-auth";
-import { redirect } from "next/navigation";
+"use client";
+
+import { useState, type FormEvent } from "react";
+import { useDashboardData, type ReportPeriod } from "@/components/dashboard-data/dashboard-data";
 import AdminOrderTable from "./orders-table";
 import "../admin.css";
 
-const periodMetrics = [
-  { period: "Last 7 days", revenue: "$5,840", orders: "286", customers: "42", average: "$20.42", change: "+6.7%" },
-  { period: "Last 30 days", revenue: "$24,580", orders: "1,248", customers: "186", average: "$19.69", change: "+12.8%" },
-  { period: "Last 90 days", revenue: "$71,240", orders: "3,864", customers: "612", average: "$18.44", change: "+10.2%" },
-  { period: "This year", revenue: "$186,420", orders: "10,284", customers: "1,486", average: "$18.12", change: "+14.6%" },
-];
+const periods: ReportPeriod[] = ["Last 7 days", "Last 30 days", "Last 90 days", "This year"];
+const money = (value: number) => new Intl.NumberFormat("en-US", { style: "currency", currency: "USD", maximumFractionDigits: 2 }).format(value);
+const amount = (value: FormDataEntryValue | null) => Number(String(value ?? "").replace(/[$,]/g, "")) || 0;
+const input = (label: string, name: string, value = "", type = "text") => <label className="admin-order-field"><span>{label}</span><input className="field" name={name} defaultValue={value} type={type} required /></label>;
 
-const products = [
-  { name: "Everyday backpack", category: "Accessories", sku: "BP-104", units: "284", revenue: "$8,520", change: "+18.4%" },
-  { name: "Ceramic travel mug", category: "Home & living", sku: "MG-208", units: "216", revenue: "$6,264", change: "+9.6%" },
-  { name: "Insulated bottle", category: "Accessories", sku: "BT-310", units: "192", revenue: "$5,760", change: "−2.3%" },
-  { name: "Canvas weekend tote", category: "Bags", sku: "BG-022", units: "168", revenue: "$5,040", change: "+6.1%" },
-];
+export default function AdminPage() {
+  const { data, updateData } = useDashboardData();
+  const [selectedPeriod, setSelectedPeriod] = useState<ReportPeriod>("Last 30 days");
+  const selectedMetric = data.periodMetrics[selectedPeriod];
+  const fmt = (value: number) => money(value);
+  const savePeriod = (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault(); const form = new FormData(event.currentTarget); const period = form.get("period") as ReportPeriod;
+    updateData((current) => ({ ...current, periodMetrics: { ...current.periodMetrics, [period]: { revenue: amount(form.get("revenue")), orders: amount(form.get("orders")), customers: amount(form.get("customers")), average: amount(form.get("average")), change: String(form.get("change")), ordersChange: String(form.get("ordersChange")), customersChange: String(form.get("customersChange")), averageChange: String(form.get("averageChange")) } } }));
+  };
+  const saveFinancial = (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault(); const form = new FormData(event.currentTarget);
+    updateData((current) => ({ ...current, financial: { income: amount(form.get("income")), expenses: amount(form.get("expenses")), target: amount(form.get("target")), incomeChange: String(form.get("incomeChange")), expenseChange: String(form.get("expenseChange")), netChange: String(form.get("netChange")) } }));
+  };
+  const saveProduct = (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault(); const form = new FormData(event.currentTarget); const sku = String(form.get("sku")).trim();
+    const product = { name: String(form.get("name")).trim(), category: String(form.get("category")).trim(), sku, units: amount(form.get("units")), revenue: amount(form.get("revenue")), change: String(form.get("change")).trim() };
+    updateData((current) => ({ ...current, products: [...current.products.filter((item) => item.sku.toLowerCase() !== sku.toLowerCase()), product] })); event.currentTarget.reset();
+  };
+  const saveListItem = (event: FormEvent<HTMLFormElement>, kind: "revenueSources" | "expenses") => {
+    event.preventDefault(); const form = new FormData(event.currentTarget); const name = String(form.get("name")).trim(); const record = { id: `${kind}-${crypto.randomUUID()}`, name, amount: amount(form.get("amount")) };
+    updateData((current) => ({ ...current, [kind]: [...current[kind], record] })); event.currentTarget.reset();
+  };
+  const saveNote = (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault(); const form = new FormData(event.currentTarget);
+    const note = { id: crypto.randomUUID(), recordType: String(form.get("recordType")), relatedRecord: String(form.get("relatedRecord")).trim(), body: String(form.get("body")).trim(), createdAt: Date.now(), createdBy: "admin" };
+    if (!note.body) return; updateData((current) => ({ ...current, notes: [note, ...current.notes] })); event.currentTarget.reset();
+  };
+  const saveOrder = (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault(); const form = new FormData(event.currentTarget); const customer = String(form.get("customer")).trim(); const id = String(form.get("orderId")).trim() || `ORD-${Math.max(2048, ...data.orders.map((order) => Number(order.id.replace(/\D/g, "")) || 0)) + 1}`;
+    const initials = customer.split(/\s+/).slice(0, 2).map((part) => part[0]?.toUpperCase() ?? "").join("");
+    const order = { id, initials, customer, email: String(form.get("email")), date: String(form.get("date")), amount: amount(form.get("amount")), status: String(form.get("status")) as "Pending" | "Processing" | "Completed", avatarClass: "lavender" };
+    updateData((current) => ({ ...current, orders: [order, ...current.orders.filter((item) => item.id !== id)] })); event.currentTarget.reset();
+  };
 
-const revenueSources = [
-  { name: "Online store", amount: "$31,840", share: "65.9%" },
-  { name: "Marketplace", amount: "$11,490", share: "23.8%" },
-  { name: "Retail / in person", amount: "$4,964", share: "10.3%" },
-];
-
-const expenseCategories = [
-  { name: "Inventory & supplies", amount: "$12,240", share: "56.3%" },
-  { name: "Marketing", amount: "$4,560", share: "21.0%" },
-  { name: "Fees & shipping", amount: "$2,940", share: "13.5%" },
-  { name: "Refunds & adjustments", amount: "$1,990", share: "9.2%" },
-];
-
-export default async function AdminPage() {
-  const account = await getAdminSessionUser();
-  if (!account) redirect("/admin/login");
-
-  return (
-    <div className="container admin-workspace">
-      <header className="admin-workspace__heading">
-        <div className="admin-workspace__title">
-          <span className="admin-workspace__eyebrow">MetricFlow · Workspace management</span>
-          <div>
-            <h2>Store data</h2>
-            <p>Manage the numbers and records displayed across your dashboard.</p>
-          </div>
-        </div>
-        <div className="admin-workspace__account">
-          <span className="admin-workspace__account-name">Signed in as @{account.username}</span>
-          <form action={logoutAdmin}>
-            <button className="button" type="submit">Sign out</button>
-          </form>
-        </div>
-      </header>
-
-      <section className="admin-workspace__summary" aria-label="Managed data overview">
-        <article className="metric-card admin-workspace__metric">
-          <span className="metric-label">Orders</span>
-          <strong className="metric-value">12</strong>
-          <span className="admin-workspace__metric-note">Demo order records</span>
+  return <div className="container admin-workspace">
+    <header className="admin-workspace__heading"><div className="admin-workspace__title"><span className="admin-workspace__eyebrow">MetricFlow · Workspace management</span><div><h2>Store data</h2><p>Manage the numbers and records displayed across your dashboard.</p></div></div><div className="admin-workspace__account"><span className="admin-workspace__account-name">Saved in this browser</span></div></header>
+    <section className="admin-workspace__summary" aria-label="Managed data overview">
+      <article className="metric-card admin-workspace__metric"><span className="metric-label">Orders</span><strong className="metric-value">{data.orders.length}</strong><span className="admin-workspace__metric-note">Saved order records</span></article>
+      <article className="metric-card admin-workspace__metric"><span className="metric-label">Revenue · last 30 days</span><strong className="metric-value">{fmt(data.periodMetrics["Last 30 days"].revenue)}</strong><span className="admin-workspace__metric-note">Dashboard period total</span></article>
+      <article className="metric-card admin-workspace__metric"><span className="metric-label">Top products</span><strong className="metric-value">{data.products.length}</strong><span className="admin-workspace__metric-note">Product performance records</span></article>
+      <article className="metric-card admin-workspace__metric"><span className="metric-label">Expenses · last 30 days</span><strong className="metric-value">{fmt(data.financial.expenses)}</strong><span className="admin-workspace__metric-note">Across {data.expenses.length} categories</span></article>
+    </section>
+    <section className="admin-section"><div className="admin-section-heading admin-section-heading--page"><div><h3>Analytics data</h3><p>Updates are saved automatically in this browser and shown across the dashboard.</p></div><span className="badge is-neutral">Local browser storage</span></div>
+      <div className="admin-data-grid">
+        <article className="panel admin-data-card admin-data-card--wide"><div className="admin-data-card__heading"><div><h4>Period statistics</h4><p>Revenue, orders, customers and average order value</p></div></div>
+          <div className="table-scroll admin-data-table-wrap"><table className="data-table admin-data-table admin-period-table"><thead><tr><th>Period</th><th>Revenue</th><th>Orders</th><th>Customers</th><th>Avg. order</th><th>Change</th></tr></thead><tbody>{periods.map((period) => { const m = data.periodMetrics[period]; return <tr key={period}><td data-label="Period"><strong>{period}</strong></td><td data-label="Revenue">{fmt(m.revenue)}</td><td data-label="Orders">{m.orders}</td><td data-label="Customers">{m.customers}</td><td data-label="Avg. order">{fmt(m.average)}</td><td data-label="Change">{m.change}</td></tr>; })}</tbody></table></div>
+          <form className="admin-data-editor" onSubmit={savePeriod}><span className="admin-data-editor__title">Add or update a period</span><div className="admin-data-editor__grid admin-data-editor__grid--period"><label className="admin-order-field"><span>Period</span><select className="field" name="period" value={selectedPeriod} onChange={(event) => setSelectedPeriod(event.target.value as ReportPeriod)}>{periods.map((period) => <option key={period}>{period}</option>)}</select></label>{input("Revenue", "revenue", String(selectedMetric.revenue), "number")}{input("Orders", "orders", String(selectedMetric.orders), "number")}{input("New customers", "customers", String(selectedMetric.customers), "number")}{input("Avg. order value", "average", String(selectedMetric.average), "number")}{input("Revenue change", "change", selectedMetric.change)}{input("Orders change", "ordersChange", selectedMetric.ordersChange)}{input("Customers change", "customersChange", selectedMetric.customersChange)}{input("Average change", "averageChange", selectedMetric.averageChange)}</div><button className="button is-primary" type="submit">Save period data</button></form>
         </article>
-        <article className="metric-card admin-workspace__metric">
-          <span className="metric-label">Revenue · last 30 days</span>
-          <strong className="metric-value">$24,580</strong>
-          <span className="admin-workspace__metric-note">Dashboard period total</span>
+        <article className="panel admin-data-card admin-data-card--wide"><div className="admin-data-card__heading"><div><h4>Financial summary</h4><p>Figures used in the income and expenses panel</p></div></div><div className="admin-financial-preview"><div><span>Total income</span><strong>{fmt(data.financial.income)}</strong></div><div><span>Total expenses</span><strong>{fmt(data.financial.expenses)}</strong></div><div><span>Net income</span><strong>{fmt(data.financial.income - data.financial.expenses)}</strong></div><div><span>Income target</span><strong>{fmt(data.financial.target)}</strong></div></div>
+          <form className="admin-data-editor" onSubmit={saveFinancial}><span className="admin-data-editor__title">Edit summary figures</span><div className="admin-data-editor__grid admin-data-editor__grid--two">{input("Total income", "income", String(data.financial.income), "number")}{input("Total expenses", "expenses", String(data.financial.expenses), "number")}{input("Income target", "target", String(data.financial.target), "number")}{input("Income change", "incomeChange", data.financial.incomeChange)}{input("Expense change", "expenseChange", data.financial.expenseChange)}{input("Net income change", "netChange", data.financial.netChange)}</div><button className="button is-primary" type="submit">Save financial summary</button></form>
         </article>
-        <article className="metric-card admin-workspace__metric">
-          <span className="metric-label">Top products</span>
-          <strong className="metric-value">4</strong>
-          <span className="admin-workspace__metric-note">Product performance records</span>
+        <article className="panel admin-data-card admin-data-card--wide"><div className="admin-data-card__heading"><div><h4>Revenue chart</h4><p>Daily revenue entries displayed in the analytics chart</p></div></div><div className="admin-data-list">{data.revenuePoints.map((point) => <div className="admin-data-list__row" key={point.id}><span>{point.date}</span><strong>{fmt(point.revenue)}</strong><button className="button admin-data-row-action" type="button" onClick={() => updateData((current) => ({ ...current, revenuePoints: current.revenuePoints.filter((item) => item.id !== point.id) }))}>Remove</button></div>)}</div><form className="admin-data-editor" onSubmit={(event) => { event.preventDefault(); const form = new FormData(event.currentTarget); const date = String(form.get("date")); const revenue = amount(form.get("revenue")); updateData((current) => ({ ...current, revenuePoints: [...current.revenuePoints.filter((point) => point.date !== date), { id: `revenue-${date}`, date, revenue }].sort((a, b) => a.date.localeCompare(b.date)) })); event.currentTarget.reset(); }}><span className="admin-data-editor__title">Add or update a date</span><div className="admin-data-editor__grid admin-data-editor__grid--source">{input("Date", "date", new Date().toISOString().slice(0, 10), "date")}{input("Revenue", "revenue", "", "number")}</div><button className="button is-primary" type="submit">Save chart entry</button></form></article>
+        <article className="panel admin-data-card admin-data-card--wide"><div className="admin-data-card__heading"><div><h4>Top products</h4><p>Product labels and performance shown in Analytics</p></div></div><div className="table-scroll admin-data-table-wrap"><table className="data-table admin-data-table admin-product-table"><thead><tr><th>Product</th><th>Category</th><th>SKU</th><th>Units sold</th><th>Revenue</th><th>Change</th><th>Action</th></tr></thead><tbody>{data.products.map((p) => <tr key={p.sku}><td data-label="Product"><strong>{p.name}</strong></td><td data-label="Category">{p.category}</td><td data-label="SKU">{p.sku}</td><td data-label="Units sold">{p.units}</td><td data-label="Revenue">{fmt(p.revenue)}</td><td data-label="Change">{p.change}</td><td data-label="Action"><button className="button admin-data-row-action" type="button" onClick={() => updateData((current) => ({ ...current, products: current.products.filter((item) => item.sku !== p.sku) }))}>Remove</button></td></tr>)}</tbody></table></div>
+          <form className="admin-data-editor" onSubmit={saveProduct}><span className="admin-data-editor__title">Add or replace by SKU</span><div className="admin-data-editor__grid admin-data-editor__grid--product">{input("Product name", "name")}{input("Category", "category")}{input("SKU", "sku")}{input("Units sold", "units", "", "number")}{input("Revenue", "revenue", "", "number")}{input("Change", "change", "+0.0%")}</div><button className="button is-primary" type="submit">Save product</button></form>
         </article>
-        <article className="metric-card admin-workspace__metric">
-          <span className="metric-label">Expenses · last 30 days</span>
-          <strong className="metric-value">$21,730</strong>
-          <span className="admin-workspace__metric-note">Across 4 categories</span>
-        </article>
-      </section>
-
-      <section className="admin-section" aria-labelledby="admin-analytics-data-title">
-        <div className="admin-section-heading admin-section-heading--page">
-          <div>
-            <h3 id="admin-analytics-data-title">Analytics data</h3>
-            <p>Update the sample values shown in dashboard cards and charts.</p>
-          </div>
-          <span className="badge is-neutral">Presentation controls</span>
-        </div>
-
-        <div className="admin-data-grid">
-          <article className="panel admin-data-card admin-data-card--wide">
-            <div className="admin-data-card__heading">
-              <div><h4>Period statistics</h4><p>Revenue, orders, customers and average order value</p></div>
-              <span className="admin-data-card__icon is-blue">↗</span>
-            </div>
-            <div className="table-scroll admin-data-table-wrap">
-              <table className="data-table admin-data-table admin-period-table">
-                <thead><tr><th>Period</th><th>Revenue</th><th>Orders</th><th>Customers</th><th>Avg. order</th><th>Change</th></tr></thead>
-                <tbody>{periodMetrics.map((metric) => (
-                  <tr key={metric.period}>
-                    <td data-label="Period"><strong>{metric.period}</strong></td><td className="numeric" data-label="Revenue">{metric.revenue}</td><td data-label="Orders">{metric.orders}</td><td data-label="Customers">{metric.customers}</td><td data-label="Avg. order">{metric.average}</td><td data-label="Change"><span className="badge is-success">{metric.change}</span></td>
-                  </tr>
-                ))}</tbody>
-              </table>
-            </div>
-            <div className="admin-data-editor">
-              <span className="admin-data-editor__title">Add or update a period</span>
-              <div className="admin-data-editor__grid admin-data-editor__grid--period">
-                <label className="admin-order-field"><span>Period</span><select className="field" defaultValue="Last 30 days"><option>Last 7 days</option><option>Last 30 days</option><option>Last 90 days</option><option>This year</option></select></label>
-                <label className="admin-order-field"><span>Revenue</span><input className="field" placeholder="$0.00" /></label>
-                <label className="admin-order-field"><span>Orders</span><input className="field" type="number" min="0" placeholder="0" /></label>
-                <label className="admin-order-field"><span>New customers</span><input className="field" type="number" min="0" placeholder="0" /></label>
-                <label className="admin-order-field"><span>Avg. order value</span><input className="field" placeholder="$0.00" /></label>
-                <label className="admin-order-field"><span>Change</span><input className="field" placeholder="+0.0%" /></label>
-              </div>
-              <button className="button is-primary" type="button">Save period data</button>
-            </div>
-          </article>
-
-          <article className="panel admin-data-card admin-data-card--wide">
-            <div className="admin-data-card__heading">
-              <div><h4>Financial summary</h4><p>Figures used in the income and expenses panel</p></div>
-              <span className="admin-data-card__icon is-green">$</span>
-            </div>
-            <div className="admin-financial-preview">
-              <div><span>Total income</span><strong>$48,294</strong></div>
-              <div><span>Total expenses</span><strong>$21,730</strong></div>
-              <div><span>Net income</span><strong>$26,564</strong></div>
-              <div><span>Income target</span><strong>$56,000</strong></div>
-            </div>
-            <div className="admin-data-editor">
-              <span className="admin-data-editor__title">Edit summary figures</span>
-              <div className="admin-data-editor__grid admin-data-editor__grid--two">
-                <label className="admin-order-field"><span>Total income</span><input className="field" defaultValue="48294" /></label>
-                <label className="admin-order-field"><span>Total expenses</span><input className="field" defaultValue="21730" /></label>
-                <label className="admin-order-field"><span>Income target</span><input className="field" defaultValue="56000" /></label>
-                <label className="admin-order-field"><span>Income change</span><input className="field" defaultValue="+12.8%" /></label>
-                <label className="admin-order-field"><span>Expense change</span><input className="field" defaultValue="−3.2%" /></label>
-                <label className="admin-order-field"><span>Net income change</span><input className="field" defaultValue="+19.6%" /></label>
-              </div>
-              <button className="button is-primary" type="button">Save financial summary</button>
-            </div>
-          </article>
-
-          <article className="panel admin-data-card admin-data-card--wide">
-            <div className="admin-data-card__heading">
-              <div><h4>Top products</h4><p>Product labels and performance shown in Analytics</p></div>
-              <span className="admin-data-card__icon is-violet">P</span>
-            </div>
-            <div className="table-scroll admin-data-table-wrap">
-              <table className="data-table admin-data-table admin-product-table">
-                <thead><tr><th>Product</th><th>Category</th><th>SKU</th><th>Units sold</th><th>Revenue</th><th>Change</th><th>Action</th></tr></thead>
-                <tbody>{products.map((product) => (
-                  <tr key={product.sku}><td data-label="Product"><strong>{product.name}</strong></td><td data-label="Category">{product.category}</td><td data-label="SKU">{product.sku}</td><td data-label="Units sold">{product.units}</td><td className="numeric" data-label="Revenue">{product.revenue}</td><td data-label="Change"><span className={`badge ${product.change.startsWith("−") ? "is-danger" : "is-success"}`}>{product.change}</span></td><td data-label="Actions"><button className="button admin-data-row-action" type="button">Edit</button></td></tr>
-                ))}</tbody>
-              </table>
-            </div>
-            <div className="admin-data-editor">
-              <span className="admin-data-editor__title">Add product performance</span>
-              <div className="admin-data-editor__grid admin-data-editor__grid--product">
-                <label className="admin-order-field"><span>Product name</span><input className="field" placeholder="Product name" /></label>
-                <label className="admin-order-field"><span>Category</span><input className="field" placeholder="Category" /></label>
-                <label className="admin-order-field"><span>SKU</span><input className="field" placeholder="SKU-001" /></label>
-                <label className="admin-order-field"><span>Units sold</span><input className="field" type="number" min="0" placeholder="0" /></label>
-                <label className="admin-order-field"><span>Revenue</span><input className="field" placeholder="$0.00" /></label>
-                <label className="admin-order-field"><span>Change</span><input className="field" placeholder="+0.0%" /></label>
-              </div>
-              <button className="button is-primary" type="button">Add product</button>
-            </div>
-          </article>
-
-          <article className="panel admin-data-card">
-            <div className="admin-data-card__heading">
-              <div><h4>Revenue sources</h4><p>Channel totals and share of income</p></div>
-              <span className="admin-data-card__icon is-blue">↗</span>
-            </div>
-            <div className="admin-data-list">{revenueSources.map((source) => (
-              <div className="admin-data-list__row" key={source.name}><span>{source.name}</span><strong>{source.amount}</strong><span className="badge is-neutral">{source.share}</span></div>
-            ))}</div>
-            <div className="admin-data-editor">
-              <span className="admin-data-editor__title">Add revenue source</span>
-              <div className="admin-data-editor__grid admin-data-editor__grid--source">
-                <label className="admin-order-field"><span>Channel</span><input className="field" placeholder="Channel name" /></label>
-                <label className="admin-order-field"><span>Revenue</span><input className="field" placeholder="$0.00" /></label>
-              </div>
-              <button className="button is-primary" type="button">Add source</button>
-            </div>
-          </article>
-
-          <article className="panel admin-data-card">
-            <div className="admin-data-card__heading">
-              <div><h4>Expense categories</h4><p>Costs, fees and refunds for this period</p></div>
-              <span className="admin-data-card__icon is-amber">−</span>
-            </div>
-            <div className="admin-data-list">{expenseCategories.map((category) => (
-              <div className="admin-data-list__row" key={category.name}><span>{category.name}</span><strong>{category.amount}</strong><span className="badge is-neutral">{category.share}</span></div>
-            ))}</div>
-            <div className="admin-data-editor">
-              <span className="admin-data-editor__title">Add expense category</span>
-              <div className="admin-data-editor__grid admin-data-editor__grid--source">
-                <label className="admin-order-field"><span>Category</span><input className="field" placeholder="Category name" /></label>
-                <label className="admin-order-field"><span>Amount</span><input className="field" placeholder="$0.00" /></label>
-              </div>
-              <button className="button is-primary" type="button">Add category</button>
-            </div>
-          </article>
-        </div>
-      </section>
-
-      <section className="admin-notes" aria-labelledby="admin-notes-title">
-        <div className="admin-section-heading admin-section-heading--page">
-          <div>
-            <h3 id="admin-notes-title">Internal notes</h3>
-            <p>Keep follow-ups and context next to the records they refer to.</p>
-          </div>
-          <span className="badge is-neutral">Private workspace notes</span>
-        </div>
-        <div className="admin-notes__grid">
-          <article className="panel admin-notes__composer">
-            <div className="admin-data-card__heading">
-              <div><h4>Write a note</h4><p>Link a reminder to a dashboard record.</p></div>
-              <span className="admin-data-card__icon is-violet">✎</span>
-            </div>
-            <form className="admin-notes__form">
-              <label className="admin-order-field">
-                <span>Record type</span>
-                <select className="field" defaultValue="Order">
-                  <option>Order</option>
-                  <option>Period statistics</option>
-                  <option>Product</option>
-                  <option>Revenue source</option>
-                  <option>Expense category</option>
-                  <option>Financial summary</option>
-                </select>
-              </label>
-              <label className="admin-order-field">
-                <span>Related record</span>
-                <select className="field" defaultValue="ORD-2047 · Sarah Johnson">
-                  <option>ORD-2047 · Sarah Johnson</option>
-                  <option>Everyday backpack · BP-104</option>
-                  <option>Last 30 days</option>
-                  <option>Inventory &amp; supplies</option>
-                  <option>Online store</option>
-                </select>
-              </label>
-              <label className="admin-order-field">
-                <span>Note</span>
-                <textarea className="field admin-notes__textarea" rows={4} placeholder="Add context, a reminder or a follow-up…" />
-              </label>
-              <div className="admin-notes__form-footer">
-                <span>Only visible to workspace admins</span>
-                <button className="button is-primary" type="button">Save note</button>
-              </div>
-            </form>
-          </article>
-
-          <article className="panel admin-notes__list">
-            <div className="admin-data-card__heading">
-              <div><h4>Recent notes</h4><p>Notes attached to current sample records</p></div>
-              <span className="admin-order-count">3 notes</span>
-            </div>
-            <div className="admin-note">
-              <div className="admin-note__meta"><span className="badge is-warning">Order · ORD-2047</span><span>May 29, 2025</span></div>
-              <p>Payment confirmation is still pending. Check processor status before changing the order.</p>
-              <span className="admin-note__author">Added by @{account.username}</span>
-            </div>
-            <div className="admin-note">
-              <div className="admin-note__meta"><span className="badge is-neutral">Product · BP-104</span><span>May 28, 2025</span></div>
-              <p>Backpack sales are up this period. Confirm the next supplier restock.</p>
-              <span className="admin-note__author">Added by @{account.username}</span>
-            </div>
-            <div className="admin-note">
-              <div className="admin-note__meta"><span className="badge is-neutral">Expense · Inventory</span><span>May 27, 2025</span></div>
-              <p>Review the latest inventory invoice before closing this month’s expenses.</p>
-              <span className="admin-note__author">Added by @{account.username}</span>
-            </div>
-          </article>
-        </div>
-      </section>
-
-      <section className="panel admin-order-create" aria-labelledby="admin-order-create-title">
-        <div className="admin-section-heading">
-          <div><h3 id="admin-order-create-title">Add order</h3><p>Enter customer, payment and order status details.</p></div>
-          <span className="admin-required-note">* Required</span>
-        </div>
-        <form className="admin-order-form">
-          <label className="admin-order-field"><span>Customer name <b>*</b></span><input className="field" name="customer" placeholder="Full name" required /></label>
-          <label className="admin-order-field"><span>Email <b>*</b></span><input className="field" name="email" type="email" placeholder="name@example.com" required /></label>
-          <label className="admin-order-field"><span>Order ID</span><input className="field" name="orderId" placeholder="Generated automatically" /></label>
-          <label className="admin-order-field"><span>Order date <b>*</b></span><input className="field" name="date" type="date" defaultValue="2025-05-30" required /></label>
-          <label className="admin-order-field"><span>Amount <b>*</b></span><span className="admin-amount-field"><span aria-hidden="true">$</span><input className="field" name="amount" type="number" min="0" step="0.01" placeholder="0.00" required /></span></label>
-          <label className="admin-order-field"><span>Status <b>*</b></span><select className="field" name="status" defaultValue="Pending" required><option>Pending</option><option>Processing</option><option>Completed</option></select></label>
-          <label className="admin-order-field"><span>Payment method</span><select className="field" name="paymentMethod" defaultValue="Card"><option>Card</option><option>Cash</option><option>Bank transfer</option><option>Other</option></select></label>
-          <label className="admin-order-field admin-order-field--wide"><span>Notes</span><textarea className="field admin-order-notes" name="notes" placeholder="Optional order notes" rows={2} /></label>
-          <div className="admin-order-form__actions"><button className="button" type="reset">Clear form</button><button className="button is-primary" type="button">Add order</button></div>
-        </form>
-      </section>
-
-      <section className="panel admin-order-list" aria-labelledby="admin-order-list-title">
-        <div className="admin-section-heading admin-order-list__heading">
-          <div><h3 id="admin-order-list-title">Orders</h3><p>Review and manage customer transactions.</p></div>
-          <span className="admin-order-count">12 demo orders</span>
-        </div>
-        <AdminOrderTable />
-      </section>
-    </div>
-  );
+        {([ ["Revenue sources", "revenueSources", "Channel", "Revenue"], ["Expense categories", "expenses", "Category", "Amount"] ] as const).map(([title, kind, fieldLabel, amountLabel]) => { const records = data[kind]; const total = records.reduce((sum, item) => sum + item.amount, 0); return <article className="panel admin-data-card" key={kind}><div className="admin-data-card__heading"><div><h4>{title}</h4><p>{kind === "expenses" ? "Costs, fees and refunds for this period" : "Channel totals and share of income"}</p></div></div><div className="admin-data-list">{records.map((item) => <div className="admin-data-list__row" key={item.id}><span>{item.name}</span><strong>{fmt(item.amount)}</strong><span className="badge is-neutral">{total ? `${Math.round(item.amount / total * 1000) / 10}%` : "0%"}</span><button className="button admin-data-row-action" type="button" aria-label={`Remove ${item.name}`} onClick={() => updateData((current) => ({ ...current, [kind]: current[kind].filter((record) => record.id !== item.id) }))}>×</button></div>)}</div><form className="admin-data-editor" onSubmit={(event) => saveListItem(event, kind)}><span className="admin-data-editor__title">Add {kind === "expenses" ? "expense category" : "revenue source"}</span><div className="admin-data-editor__grid admin-data-editor__grid--source">{input(fieldLabel, "name")}{input(amountLabel, "amount", "", "number")}</div><button className="button is-primary" type="submit">Add</button></form></article>; })}
+      </div>
+    </section>
+    <section className="admin-notes"><div className="admin-section-heading admin-section-heading--page"><div><h3>Internal notes</h3><p>Keep follow-ups and context next to the records they refer to.</p></div></div><div className="admin-notes__grid"><article className="panel admin-notes__composer"><div className="admin-data-card__heading"><div><h4>Write a note</h4><p>Link a reminder to a dashboard record.</p></div></div><form className="admin-notes__form" onSubmit={saveNote}><label className="admin-order-field"><span>Record type</span><select className="field" name="recordType"><option>Order</option><option>Period statistics</option><option>Product</option><option>Revenue source</option><option>Expense category</option><option>Financial summary</option></select></label><label className="admin-order-field"><span>Related record</span><input className="field" name="relatedRecord" required /></label><label className="admin-order-field"><span>Note</span><textarea className="field admin-notes__textarea" name="body" rows={4} required placeholder="Add context, a reminder or a follow-up…" /></label><div className="admin-notes__form-footer"><span>Stored in this browser</span><button className="button is-primary" type="submit">Save note</button></div></form></article><article className="panel admin-notes__list"><div className="admin-data-card__heading"><div><h4>Recent notes</h4><p>Notes attached to current records</p></div><span className="admin-order-count">{data.notes.length} notes</span></div>{data.notes.map((note) => <div className="admin-note" key={note.id}><div className="admin-note__meta"><span className="badge is-neutral">{note.recordType} · {note.relatedRecord}</span><span>{new Intl.DateTimeFormat("en-US", { dateStyle: "medium" }).format(note.createdAt)}</span></div><p>{note.body}</p><span className="admin-note__author">Added by @{note.createdBy}</span><button className="button admin-data-row-action" type="button" onClick={() => updateData((current) => ({ ...current, notes: current.notes.filter((item) => item.id !== note.id) }))}>Remove</button></div>)}</article></div></section>
+    <section className="panel admin-order-create"><div className="admin-section-heading"><div><h3>Add order</h3><p>Enter customer, payment and order status details.</p></div><span className="admin-required-note">* Required</span></div><form className="admin-order-form" onSubmit={saveOrder}><label className="admin-order-field"><span>Customer name <b>*</b></span><input className="field" name="customer" required /></label><label className="admin-order-field"><span>Email <b>*</b></span><input className="field" name="email" type="email" required /></label><label className="admin-order-field"><span>Order ID</span><input className="field" name="orderId" placeholder="Generated automatically" /></label><label className="admin-order-field"><span>Order date <b>*</b></span><input className="field" name="date" type="date" defaultValue={new Date().toISOString().slice(0, 10)} required /></label><label className="admin-order-field"><span>Amount <b>*</b></span><input className="field" name="amount" type="number" min="0" step="0.01" required /></label><label className="admin-order-field"><span>Status <b>*</b></span><select className="field" name="status"><option>Pending</option><option>Processing</option><option>Completed</option></select></label><div className="admin-order-form__actions"><button className="button" type="reset">Clear form</button><button className="button is-primary" type="submit">Add order</button></div></form></section>
+    <section className="panel admin-order-list"><div className="admin-section-heading admin-order-list__heading"><div><h3>Orders</h3><p>Review and manage customer transactions.</p></div><span className="admin-order-count">{data.orders.length} orders</span></div><AdminOrderTable /></section>
+  </div>;
 }

@@ -3,6 +3,7 @@
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import {
+  changeAdminAccountPassword,
   clearAdminSession,
   clearRateLimits,
   createAdminSession,
@@ -12,7 +13,10 @@ import {
   registerAdminAccount,
   recordFailedAttempts,
   verifyAdminCredentials,
+  getAdminSessionUser,
+  type AdminProfile,
 } from "@/lib/admin-auth";
+import { updateAdminAccountProfile } from "@/lib/admin-db";
 
 export type AdminAuthState = {
   error?: string;
@@ -29,10 +33,11 @@ export async function registerAdmin(
   formData: FormData,
 ): Promise<AdminAuthState> {
   if (!isAdminAuthConfigured()) {
-    return { error: "Admin signup is not configured on this server." };
+    return { error: "Account registration is not configured on this server." };
   }
 
   const rawUsername = formData.get("username");
+  const rawEmail = formData.get("email");
   const password = formData.get("password");
   const requestHeaders = await headers();
   const clientAddress = getClientAddress(
@@ -41,38 +46,31 @@ export async function registerAdmin(
   );
   const username =
     typeof rawUsername === "string" ? rawUsername.trim().toLowerCase() : "";
-  const rateLimitSubjects = getAuthRateLimitSubjects(
-    "registration",
-    clientAddress,
-  );
+  const email = typeof rawEmail === "string" ? rawEmail.trim().toLowerCase() : "";
+  const rateLimitSubjects = getAuthRateLimitSubjects("registration", clientAddress, username);
 
   if (isRateLimited(rateLimitSubjects)) {
     return { error: "Too many signup attempts. Try again in 15 minutes." };
   }
 
   const validUsername = /^[a-z0-9._-]{3,32}$/.test(username);
-  const validPassword =
-    typeof password === "string" &&
-    password.length >= 4 &&
-    password.length <= 128;
+  const validEmail = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) && email.length <= 254;
+  const validPassword = typeof password === "string" && password.length >= 4 && password.length <= 128;
 
-  if (!validUsername || !validPassword) {
+  if (!validUsername || !validEmail || !validPassword) {
     recordFailedAttempts(rateLimitSubjects);
-    return {
-      error:
-        "Use a 3–32 character username and a password of at least 4 characters.",
-    };
+    return { error: "Use a valid email, a 3–32 character username and a password of at least 4 characters." };
   }
 
-  const account = await registerAdminAccount(username, password);
+  const account = await registerAdminAccount(username, email, password);
   if (!account) {
     recordFailedAttempts(rateLimitSubjects);
-    return { error: "That username is already taken." };
+    return { error: "That username or email is already registered." };
   }
 
   clearRateLimits(rateLimitSubjects);
   await createAdminSession(account.id);
-  redirect("/admin");
+  redirect("/");
 }
 
 export async function loginAdmin(
@@ -80,35 +78,25 @@ export async function loginAdmin(
   formData: FormData,
 ): Promise<AdminAuthState> {
   if (!isAdminAuthConfigured()) {
-    return { error: "Admin login is not configured on this server." };
+    return { error: "Account login is not configured on this server." };
   }
 
-  const rawUsername = formData.get("username");
+  const rawUsername = formData.get("identifier") ?? formData.get("username");
   const password = formData.get("password");
   const requestHeaders = await headers();
   const clientAddress = getClientAddress(
     requestHeaders.get("x-real-ip"),
     requestHeaders.get("x-forwarded-for"),
   );
-  const username =
-    typeof rawUsername === "string" ? rawUsername.trim().toLowerCase() : "";
-  const rateLimitSubjects = getAuthRateLimitSubjects(
-    "login",
-    clientAddress,
-    username || "invalid-username",
-  );
+  const identifier = typeof rawUsername === "string" ? rawUsername.trim().toLowerCase() : "";
+  const rateLimitSubjects = getAuthRateLimitSubjects("login", clientAddress, identifier || "invalid-identifier");
 
   if (isRateLimited(rateLimitSubjects)) {
     return { error: "Too many attempts. Try again in 15 minutes." };
   }
 
-  const validInput =
-    /^[a-z0-9._-]{3,32}$/.test(username) &&
-    typeof password === "string" &&
-    password.length <= 128;
-  const account = validInput
-    ? await verifyAdminCredentials(username, password)
-    : null;
+  const validInput = identifier.length >= 3 && identifier.length <= 254 && typeof password === "string" && password.length >= 4 && password.length <= 128;
+  const account = validInput ? await verifyAdminCredentials(identifier, password) : null;
 
   if (!account) {
     recordFailedAttempts(rateLimitSubjects);
@@ -117,10 +105,75 @@ export async function loginAdmin(
 
   clearRateLimits(rateLimitSubjects);
   await createAdminSession(account.id);
-  redirect("/admin");
+  redirect("/");
+}
+
+
+export type AccountProfileUpdateResult = {
+  profile?: AdminProfile;
+  error?: string;
+};
+
+export async function updateAccountProfile(input: {
+  username: string;
+  email: string;
+}): Promise<AccountProfileUpdateResult> {
+  if (!isAdminAuthConfigured()) return { error: "Account updates are not configured." };
+
+  const current = await getAdminSessionUser();
+  if (!current) return { error: "Please sign in again to update your profile." };
+
+  const username = input.username.trim().toLowerCase();
+  const rawEmail = input.email.trim().toLowerCase();
+  const email = rawEmail || null;
+  if (!/^[a-z0-9._-]{3,32}$/.test(username)) {
+    return { error: "Use a 3–32 character username with letters, numbers, dots, underscores or hyphens." };
+  }
+  if (email && (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || email.length > 254)) {
+    return { error: "Enter a valid email address." };
+  }
+  if (!updateAdminAccountProfile(current.id, username, email)) {
+    return { error: "That username or email is already in use." };
+  }
+
+  return { profile: { id: current.id, username, email } };
+}
+
+
+export type PasswordChangeResult = {
+  success?: boolean;
+  error?: string;
+};
+
+export async function changeAccountPassword(input: {
+  currentPassword: string;
+  newPassword: string;
+}): Promise<PasswordChangeResult> {
+  if (!isAdminAuthConfigured()) return { error: "Password updates are not configured." };
+  const profile = await getAdminSessionUser();
+  if (!profile) return { error: "Please sign in again to update your password." };
+  if (input.currentPassword.length < 4 || input.currentPassword.length > 128) {
+    return { error: "Enter your current password." };
+  }
+  if (input.newPassword.length < 4 || input.newPassword.length > 128) {
+    return { error: "Your new password must be 4–128 characters long." };
+  }
+
+  const result = await changeAdminAccountPassword(
+    profile.id,
+    input.currentPassword,
+    input.newPassword,
+  );
+  if (result === "invalid-current-password") {
+    return { error: "Your current password is incorrect." };
+  }
+  if (result === "account-not-found") {
+    return { error: "Your account was not found. Please sign in again." };
+  }
+  return { success: true };
 }
 
 export async function logoutAdmin() {
   await clearAdminSession();
-  redirect("/admin/login");
+  redirect("/login");
 }

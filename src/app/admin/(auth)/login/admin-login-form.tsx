@@ -13,20 +13,18 @@ export default function AdminLoginForm() {
       <div className="admin-login__heading">
         <span className="admin-login__eyebrow">MetricFlow</span>
         <h2 id="admin-login-title">Sign in</h2>
-        <p>Sign in to your admin profile.</p>
+        <p>Sign in to your account.</p>
       </div>
       <form className="admin-login__form" action={formAction}>
-        <label className="admin-login__field" htmlFor="admin-username">
-          <span>Username</span>
+        <label className="admin-login__field" htmlFor="admin-identifier">
+          <span>Username or email</span>
           <input
             className="field"
-            id="admin-username"
-            name="username"
+            id="admin-identifier"
+            name="identifier"
             type="text"
             autoComplete="username"
-            minLength={3}
-            maxLength={32}
-            pattern="(?:[A-Za-z0-9._]|-){3,32}"
+            maxLength={254}
             required
             autoFocus
             aria-describedby={state.error ? "admin-login-error" : undefined}
@@ -60,7 +58,7 @@ export default function AdminLoginForm() {
         </button>
       </form>
       <p className="admin-login__switch">
-        New here? <Link href="/admin/register">Create an admin profile</Link>
+        New here? <Link href="/register">Create an account</Link>
       </p>
     </section>
   );

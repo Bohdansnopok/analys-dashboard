@@ -1,6 +1,7 @@
 "use client";
 
 import { startTransition, useEffect, useRef, useState } from "react";
+import { useDashboardData } from "@/components/dashboard-data/dashboard-data";
 import {
   type DashboardPeriod,
   useDashboardPeriod,
@@ -284,6 +285,8 @@ export default function RevenueChart({
   showOrderStatuses = true,
 }: RevenueChartProps) {
   const { period } = useDashboardPeriod();
+  const { data } = useDashboardData();
+  const chartRevenueData = revenueData.length ? revenueData : data.revenuePoints;
   const [granularity, setGranularity] = useState<ChartGranularity>("Daily");
   const [browseState, setBrowseState] = useState<{
     period: DashboardPeriod;
@@ -324,13 +327,13 @@ export default function RevenueChart({
     ? makeBuckets(range.previousStart, range.previousEnd, granularity)
     : [];
   const currentValues = currentBuckets.map((bucket) =>
-    sumBucket(revenueData, bucket),
+    sumBucket(chartRevenueData, bucket),
   );
   const previousValues = previousBuckets.map((bucket) =>
-    sumBucket(revenueData, bucket),
+    sumBucket(chartRevenueData, bucket),
   );
   const rangeContainsData = (start: Date, end: Date) =>
-    revenueData.some((point) => {
+    chartRevenueData.some((point) => {
       const date = parseDateKey(point.date);
       return date !== null && date >= start && date <= end;
     });
@@ -341,7 +344,7 @@ export default function RevenueChart({
     ? rangeContainsData(range.previousStart, range.previousEnd)
     : false;
   const hasEarlierData = range
-    ? revenueData.some((point) => {
+    ? chartRevenueData.some((point) => {
         const date = parseDateKey(point.date);
         return date !== null && date < range.start;
       })

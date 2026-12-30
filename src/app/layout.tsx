@@ -1,10 +1,9 @@
 import type { Metadata } from "next";
 import { Geist, Geist_Mono } from "next/font/google";
 import "./globals.css";
-import Sidebar from "@/components/sidebar/sidebar";
-import Header from "@/components/header/header";
 import { DashboardPeriodProvider } from "@/components/dashboard-period/dashboard-period";
 import { DashboardSettingsProvider } from "@/components/dashboard-settings/dashboard-settings";
+import { DashboardDataProvider } from "@/components/dashboard-data/dashboard-data";
 
 const geistSans = Geist({
   variable: "--font-geist-sans",
@@ -26,15 +25,11 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
     <html lang="en" className={`${geistSans.variable} ${geistMono.variable}`}>
       <body>
         <DashboardPeriodProvider>
-          <DashboardSettingsProvider>
-            <div className="site-wrapper flex">
-              <Sidebar />
-              <main>
-                <Header />
-                {children}
-              </main>
-            </div>
-          </DashboardSettingsProvider>
+          <DashboardDataProvider>
+            <DashboardSettingsProvider>
+              {children}
+            </DashboardSettingsProvider>
+          </DashboardDataProvider>
         </DashboardPeriodProvider>
       </body>
     </html>

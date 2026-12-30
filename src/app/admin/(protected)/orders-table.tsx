@@ -1,149 +1,14 @@
 "use client";
 
 import { createPortal } from "react-dom";
+import { useDashboardData, type OrderStatus } from "@/components/dashboard-data/dashboard-data";
 import { useEffect, useRef, useState, type MouseEvent } from "react";
-
-type OrderStatus = "Completed" | "Processing" | "Pending";
-
-type Order = {
-  id: string;
-  initials: string;
-  customer: string;
-  email: string;
-  date: string;
-  amount: number;
-  status: OrderStatus;
-  avatarClass: string;
-};
 
 type OrderMenuPosition = {
   orderId: string;
   top: number;
   left: number;
 };
-
-const sampleOrders: Order[] = [
-  {
-    id: "ORD-2048",
-    initials: "AM",
-    customer: "Alex Morgan",
-    email: "alex.morgan@example.com",
-    date: "2025-05-30",
-    amount: 248,
-    status: "Completed",
-    avatarClass: "coral",
-  },
-  {
-    id: "ORD-2047",
-    initials: "SJ",
-    customer: "Sarah Johnson",
-    email: "sarah.johnson@example.com",
-    date: "2025-05-29",
-    amount: 129.5,
-    status: "Processing",
-    avatarClass: "lavender",
-  },
-  {
-    id: "ORD-2046",
-    initials: "DW",
-    customer: "Daniel Wilson",
-    email: "daniel.wilson@example.com",
-    date: "2025-05-28",
-    amount: 86,
-    status: "Completed",
-    avatarClass: "mint",
-  },
-  {
-    id: "ORD-2045",
-    initials: "EB",
-    customer: "Emma Brown",
-    email: "emma.brown@example.com",
-    date: "2025-05-27",
-    amount: 315,
-    status: "Pending",
-    avatarClass: "violet",
-  },
-  {
-    id: "ORD-2044",
-    initials: "NP",
-    customer: "Noah Parker",
-    email: "noah.parker@example.com",
-    date: "2025-05-26",
-    amount: 424,
-    status: "Completed",
-    avatarClass: "mint",
-  },
-  {
-    id: "ORD-2043",
-    initials: "MC",
-    customer: "Mia Carter",
-    email: "mia.carter@example.com",
-    date: "2025-05-25",
-    amount: 74.25,
-    status: "Processing",
-    avatarClass: "coral",
-  },
-  {
-    id: "ORD-2042",
-    initials: "LT",
-    customer: "Lucas Turner",
-    email: "lucas.turner@example.com",
-    date: "2025-05-24",
-    amount: 120,
-    status: "Pending",
-    avatarClass: "lavender",
-  },
-  {
-    id: "ORD-2041",
-    initials: "OR",
-    customer: "Olivia Reed",
-    email: "olivia.reed@example.com",
-    date: "2025-05-23",
-    amount: 890,
-    status: "Completed",
-    avatarClass: "violet",
-  },
-  {
-    id: "ORD-2040",
-    initials: "EB",
-    customer: "Ethan Brooks",
-    email: "ethan.brooks@example.com",
-    date: "2025-05-22",
-    amount: 179.99,
-    status: "Processing",
-    avatarClass: "mint",
-  },
-  {
-    id: "ORD-2039",
-    initials: "AG",
-    customer: "Ava Green",
-    email: "ava.green@example.com",
-    date: "2025-05-21",
-    amount: 64,
-    status: "Completed",
-    avatarClass: "coral",
-  },
-  {
-    id: "ORD-2038",
-    initials: "LH",
-    customer: "Liam Hayes",
-    email: "liam.hayes@example.com",
-    date: "2025-05-20",
-    amount: 245,
-    status: "Pending",
-    avatarClass: "lavender",
-  },
-  {
-    id: "ORD-2037",
-    initials: "SM",
-    customer: "Sofia Miller",
-    email: "sofia.miller@example.com",
-    date: "2025-05-19",
-    amount: 512,
-    status: "Completed",
-    avatarClass: "violet",
-  },
-];
 
 const statusClass: Record<OrderStatus, string> = {
   Completed: "success",
@@ -163,6 +28,8 @@ const orderDate = new Intl.DateTimeFormat("en-US", {
 });
 
 export default function AdminOrderTable() {
+  const { data, updateData } = useDashboardData();
+  const orders = data.orders;
   const [search, setSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState("All statuses");
   const [sortOrder, setSortOrder] = useState("Newest first");
@@ -174,7 +41,7 @@ export default function AdminOrderTable() {
   const menuRef = useRef<HTMLDivElement>(null);
   const triggerRef = useRef<HTMLButtonElement>(null);
   const normalizedSearch = search.trim().toLowerCase();
-  const filteredOrders = sampleOrders.filter((order) => {
+  const filteredOrders = orders.filter((order) => {
     const matchesSearch =
       !normalizedSearch ||
       [order.id, order.customer, order.email].some((value) =>
@@ -455,7 +322,11 @@ export default function AdminOrderTable() {
               className="admin-order-actions-menu__item"
               type="button"
               role="menuitem"
-              //   onClick={() => { toggleOrderMenu(null, openOrderMenu.orderId); }}
+              onClick={() => {
+                const statuses: OrderStatus[] = ["Pending", "Processing", "Completed"];
+                updateData((current) => ({ ...current, orders: current.orders.map((order) => order.id === openOrderMenu.orderId ? { ...order, status: statuses[(statuses.indexOf(order.status) + 1) % statuses.length] } : order) }));
+                setOpenOrderMenu(null);
+              }}
             >
               Change status
             </button>
@@ -463,6 +334,7 @@ export default function AdminOrderTable() {
               className="admin-order-actions-menu__item is-danger"
               type="button"
               role="menuitem"
+              onClick={() => { updateData((current) => ({ ...current, orders: current.orders.filter((order) => order.id !== openOrderMenu.orderId) })); setOpenOrderMenu(null); }}
             >
               Delete order
             </button>
