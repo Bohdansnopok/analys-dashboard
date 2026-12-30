@@ -8,12 +8,17 @@
 }
 
 .revenue-chart__header {
-  align-items: flex-start;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: start;
+  gap: 16px 24px;
   margin-bottom: 20px;
 }
 
 .revenue-chart__title {
+  margin: 0;
   font-size: 17px;
+  line-height: 1.3;
 }
 
 .revenue-chart__subtitle {
@@ -24,7 +29,10 @@
 
 .revenue-chart__actions {
   display: flex;
+  min-width: 0;
   align-items: center;
+  justify-content: flex-end;
+  flex-wrap: wrap;
   gap: 16px;
 }
 
@@ -132,7 +140,7 @@
 
 .revenue-chart__plot {
   width: 100%;
-  height: clamp(250px, 28vw, 360px);
+  height: clamp(230px, 28vw, 360px);
   min-width: 0;
   position: relative;
 }
@@ -344,12 +352,13 @@
   clip-path: inset(50%);
 }
 
-@media (max-width: 700px) {
+@media (max-width: 760px) {
   .revenue-chart {
-    padding: 16px 14px 12px;
+    padding: 18px 16px 14px;
   }
 
   .revenue-chart__header {
+    grid-template-columns: minmax(0, 1fr);
     gap: 12px;
     margin-bottom: 12px;
   }
@@ -357,41 +366,74 @@
   .revenue-chart__actions {
     width: 100%;
     justify-content: space-between;
-    gap: 10px;
+    gap: 10px 14px;
   }
 
   .revenue-chart__title {
-    font-size: 15px;
+    font-size: 17px;
   }
 
   .revenue-chart__subtitle {
-    max-width: 220px;
-    font-size: 11px;
+    max-width: none;
+    font-size: 12px;
   }
 
   .revenue-chart__period {
-    min-height: 32px;
-    padding-left: 8px;
-    font-size: 11px;
+    min-height: 36px;
+    padding-left: 11px;
+    font-size: 12px;
   }
 
   .revenue-chart__plot {
-    height: 260px;
+    height: clamp(220px, 55vw, 300px);
   }
 
   .order-status {
-    min-height: 440px;
-    padding: 16px 14px 14px;
+    min-height: 0;
+    padding: 18px 16px 16px;
+  }
+
+  .order-status__donut {
+    width: min(58vw, 220px);
+    margin: 18px auto;
   }
 }
 
 @media (max-width: 420px) {
-  .revenue-chart__header {
-    flex-direction: column;
+  .revenue-chart {
+    padding: 16px 12px 12px;
+  }
+
+  .revenue-chart__actions {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    gap: 10px;
+  }
+
+  .revenue-chart__history {
+    grid-column: 1;
+    grid-row: 1;
+  }
+
+  .revenue-chart__period-wrap {
+    grid-column: 2;
+    grid-row: 1;
+    justify-self: end;
+  }
+
+  .revenue-chart__legend {
+    grid-column: 1 / -1;
+    grid-row: 2;
+    flex-wrap: wrap;
   }
 
   .revenue-chart__plot {
-    height: 230px;
+    height: 220px;
+  }
+
+  .revenue-chart__grid text,
+  .revenue-chart__labels {
+    font-size: 9px;
   }
 
   .revenue-chart__legend {
@@ -404,7 +446,7 @@
     flex-direction: column;
   }
 
-  .order-status {
-    min-height: 390px;
+  .order-status__donut {
+    width: min(62vw, 200px);
   }
 }

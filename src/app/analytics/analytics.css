@@ -72,7 +72,7 @@
 
 .analytics__financial-item {
   min-width: 0;
-  padding: 22px 20px 0;
+  padding: 22px 12px 0;
 }
 
 .analytics__financial-item + .analytics__financial-item {
@@ -83,14 +83,14 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  gap: 24px;
+  gap: 16px;
   min-height: 190px;
 }
 
 .analytics__financial-ring {
   display: grid;
-  flex: 0 0 144px;
-  width: 144px;
+  flex: 0 0 128px;
+  width: 128px;
   aspect-ratio: 1;
   place-items: center;
   border-radius: 50%;
@@ -217,7 +217,10 @@
 
 .analytics__expense {
   display: grid;
-  grid-template-columns: 12px minmax(140px, 1.4fr) minmax(80px, 1fr) minmax(72px, auto);
+  grid-template-columns: 12px minmax(140px, 1.4fr) minmax(80px, 1fr) minmax(
+      72px,
+      auto
+    );
   align-items: center;
   gap: 14px;
 }
@@ -255,20 +258,33 @@
   white-space: nowrap;
 }
 
-@media (max-width: 900px) {
+@media (max-width: 1200px) {
   .analytics__financial-grid {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
   }
 
   .analytics__financial-item {
-    padding: 18px 0;
+    padding: 16px 0;
+  }
+
+  .analytics__financial-ring {
+    flex-basis: 132px;
+    width: 132px;
+  }
+
+  .analytics__financial-main {
+    min-height: 0;
+    justify-content: flex-start;
+    gap: 28px;
   }
 
   .analytics__financial-item + .analytics__financial-item {
     border-top: 1px solid var(--color-border);
     border-left: 0;
   }
+}
 
+@media (max-width: 900px) {
   .analytics__breakdowns {
     grid-template-columns: 1fr;
   }
@@ -301,6 +317,10 @@
     white-space: normal;
   }
 
+  .analytics__financial-note {
+    text-align: left;
+  }
+
   .analytics__breakdown {
     padding: 18px;
   }
@@ -317,5 +337,28 @@
   .analytics__breakdown-footer {
     align-items: flex-start;
     flex-direction: column;
+  }
+}
+
+@media (max-width: 380px) {
+  .analytics__financial-main {
+    gap: 12px;
+  }
+
+  .analytics__financial-ring {
+    flex-basis: 98px;
+    width: 98px;
+  }
+
+  .analytics__financial-ring-center strong {
+    font-size: 16px;
+  }
+
+  .analytics__financial-copy h3 {
+    font-size: 12px;
+  }
+
+  .analytics__financial-value {
+    font-size: 18px;
   }
 }

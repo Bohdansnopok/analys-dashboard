@@ -161,14 +161,6 @@ export default function SettingsPage() {
           <div><strong>Password</strong><p>Change the password used to sign in</p></div>
           <button className="button" type="button" onClick={() => { setPasswordNotice(""); setPasswordDialogOpen(true); }}>Change password</button>
         </div>
-        <div className="settings__security-row">
-          <div><strong>Two-factor authentication</strong><p>Add another layer of protection to your account</p></div>
-          <SettingSwitch
-            label="Two-factor authentication"
-            enabled={draft.twoFactorEnabled}
-            onClick={() => updateDraft("twoFactorEnabled", !draft.twoFactorEnabled)}
-          />
-        </div>
       </section>
 
       <div className="settings__actions">

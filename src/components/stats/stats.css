@@ -4,7 +4,7 @@
 }
 
 .stats__card {
-  width: calc(100% / 3 - 60px);
+  width: calc((100% - 60px) / 4);
   max-height: 142px;
 }
 
@@ -12,4 +12,22 @@
   font-size: 27px;
   margin-top: 12px;
   margin-bottom: 16px;
+}
+
+@media (max-width: 1300px) {
+  .stats__card__value {
+    font-size: 20px;
+  }
+}
+
+@media (max-width: 600px) {
+  .stats .container {
+    display: grid;
+    grid-template-columns: 2fr 2fr;
+    gap: 10px;
+  }
+
+  .stats__card {
+    width: 100%;
+  }
 }

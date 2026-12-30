@@ -14,7 +14,6 @@ export type DashboardSettings = {
   orderUpdates: boolean;
   lowInventoryAlerts: boolean;
   weeklySummary: boolean;
-  twoFactorEnabled: boolean;
 };
 
 export const defaultDashboardSettings: DashboardSettings = {
@@ -29,7 +28,6 @@ export const defaultDashboardSettings: DashboardSettings = {
   orderUpdates: true,
   lowInventoryAlerts: true,
   weeklySummary: false,
-  twoFactorEnabled: false,
 };
 
 type SettingsContextValue = {

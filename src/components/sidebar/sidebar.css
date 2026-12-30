@@ -13,6 +13,7 @@
 .sidebar__top-line {
   gap: 10px;
   margin-bottom: 42px;
+  align-items: center;
 
   titles-wrapper {
     gap: 4px;
@@ -232,19 +233,107 @@
   margin-top: 4px;
 }
 
-@media (max-width: 480px) {
-  .sidebar__profile {
-    gap: 8px;
-    padding: 9px;
+@media (max-width: 1020px) {
+  .sidebar {
+    position: fixed;
+    z-index: 1001;
+    inset: 0 auto 0 0;
+    width: min(280px, 84vw);
+    height: 100dvh;
+    overflow-y: auto;
+    transform: translateX(-100%);
+    transition:
+      transform 180ms ease,
+      box-shadow 180ms ease;
   }
 
+  .sidebar.is-open {
+    transform: translateX(0);
+    box-shadow: var(--shadow-popover);
+  }
+
+  .sidebar__mobile-toggle {
+    position: fixed;
+    z-index: 1002;
+    top: 14px;
+    left: 16px;
+    display: grid;
+    width: 40px;
+    height: 40px;
+    align-content: center;
+    justify-items: center;
+    gap: 5px;
+    padding: 0;
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-control);
+    background: var(--color-surface);
+    box-shadow: var(--shadow-panel);
+    cursor: pointer;
+  }
+
+  .sidebar__mobile-toggle span {
+    width: 18px;
+    height: 2px;
+    border-radius: 2px;
+    background: var(--color-text-secondary);
+    transition:
+      transform 160ms ease,
+      opacity 160ms ease;
+  }
+
+  .sidebar__mobile-toggle.is-open span:first-child {
+    transform: translateY(7px) rotate(45deg);
+  }
+
+  .sidebar__mobile-toggle.is-open span:nth-child(2) {
+    opacity: 0;
+  }
+
+  .sidebar__mobile-toggle.is-open span:last-child {
+    transform: translateY(-7px) rotate(-45deg);
+  }
+
+  .sidebar__mobile-toggle.is-open {
+    left: calc(min(280px, 84vw) - 54px);
+  }
+
+  .sidebar__backdrop {
+    position: fixed;
+    z-index: 1000;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    border: 0;
+    background: rgb(32 40 58 / 32%);
+  }
+
+  .site-wrapper > main {
+    padding-top: 68px;
+  }
+
+  .sidebar__top-line {
+    gap: 6px;
+  }
+
+  .sidebar__navs__nav {
+    font-size: 12px;
+  }
+  .sidebar__profile {
+    padding: 8px;
+  }
   .sidebar__profile__avatar {
-    width: 34px;
-    height: 34px;
-    font-size: 13px;
+    width: 32px;
+    height: 32px;
   }
 
   .sidebar__profile__name {
     font-size: 12px;
+  }
+}
+
+@media (min-width: 1021px) {
+  .sidebar__mobile-toggle,
+  .sidebar__backdrop {
+    display: none;
   }
 }

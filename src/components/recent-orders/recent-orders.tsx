@@ -182,10 +182,10 @@ export default function RecentOrders() {
             <tbody>
               {orders.map((order) => (
                 <tr key={order.id}>
-                  <td>
+                  <td data-label="Order">
                     <span className="recent-orders__id">#{order.id}</span>
                   </td>
-                  <td>
+                  <td data-label="Customer">
                     <span className="recent-orders__customer">
                       <span
                         className={`avatar recent-orders__avatar is-${order.avatarClass}`}
@@ -196,14 +196,14 @@ export default function RecentOrders() {
                       <strong>{order.customer}</strong>
                     </span>
                   </td>
-                  <td>{order.date}</td>
-                  <td className="numeric">{order.amount}</td>
-                  <td>
+                  <td data-label="Date">{order.date}</td>
+                  <td className="numeric" data-label="Amount">{order.amount}</td>
+                  <td data-label="Status">
                     <span className={`badge is-${statusClass[order.status]}`}>
                       {order.status}
                     </span>
                   </td>
-                  <td className="recent-orders__action-cell">
+                  <td className="recent-orders__action-cell" data-label="Actions">
                     <button
                       className="icon-button recent-orders__action"
                       type="button"

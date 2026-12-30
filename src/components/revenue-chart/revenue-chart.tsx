@@ -386,7 +386,8 @@ export default function RevenueChart({
     firstCurrent && lastCurrent && hasCurrentData
       ? `${currentLine} L ${lastCurrent.x} ${baseline} L ${firstCurrent.x} ${baseline} Z`
       : "";
-  const labelCount = Math.min(7, currentBuckets.length);
+  const maxAxisLabels = safeWidth < 360 ? 3 : safeWidth < 520 ? 4 : safeWidth < 760 ? 5 : 7;
+  const labelCount = Math.min(maxAxisLabels, currentBuckets.length);
   const labelIndexes = Array.from({ length: labelCount }, (_, index) =>
     labelCount === 1
       ? 0

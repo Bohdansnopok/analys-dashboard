@@ -109,7 +109,13 @@
 @media (max-width: 560px) {
   .header .container {
     flex-direction: column;
+    align-items: flex-start;
     margin-bottom: 18px;
+  }
+
+  .header__left {
+    width: 100%;
+    align-items: flex-start;
   }
 
   .header__actions {

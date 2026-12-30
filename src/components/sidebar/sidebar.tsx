@@ -19,6 +19,7 @@ export default function Sidebar() {
   const [draftPhone, setDraftPhone] = useState(settings.profilePhone);
   const [profileMenuOpen, setProfileMenuOpen] = useState(false);
   const [profileEditorOpen, setProfileEditorOpen] = useState(false);
+  const [mobileOpen, setMobileOpen] = useState(false);
   const profileActionsRef = useRef<HTMLDivElement>(null);
   const navClassName = (path: string) =>
     `sidebar__navs__nav${pathname === path ? " active" : ""}`;
@@ -41,6 +42,7 @@ export default function Sidebar() {
       if (event.key === "Escape") {
         setProfileMenuOpen(false);
         setProfileEditorOpen(false);
+        setMobileOpen(false);
       }
     }
 
@@ -52,6 +54,10 @@ export default function Sidebar() {
       document.removeEventListener("keydown", handleKeyDown);
     };
   }, []);
+
+  useEffect(() => {
+    setMobileOpen(false);
+  }, [pathname]);
 
   function openProfileEditor() {
     setDraftName(profileName);
@@ -74,7 +80,28 @@ export default function Sidebar() {
   }
 
   return (
-    <section className="sidebar">
+    <>
+    <button
+      className={`sidebar__mobile-toggle${mobileOpen ? " is-open" : ""}`}
+      type="button"
+      aria-label={mobileOpen ? "Close navigation menu" : "Open navigation menu"}
+      aria-expanded={mobileOpen}
+      aria-controls="primary-sidebar"
+      onClick={() => setMobileOpen((isOpen) => !isOpen)}
+    >
+      <span />
+      <span />
+      <span />
+    </button>
+    {mobileOpen && (
+      <button
+        className="sidebar__backdrop"
+        type="button"
+        aria-label="Close navigation menu"
+        onClick={() => setMobileOpen(false)}
+      />
+    )}
+    <section id="primary-sidebar" className={`sidebar${mobileOpen ? " is-open" : ""}`}>
       <div className="sidebar__top-line flex">
         <Image src={logo} alt="Logo" width={38} height={38} />
         <div className="flex-col titles-wrapper">
@@ -92,6 +119,7 @@ export default function Sidebar() {
           href="/"
           className={navClassName("/")}
           aria-current={pathname === "/" ? "page" : undefined}
+          onClick={() => setMobileOpen(false)}
         >
           <span>Overview</span>
         </Link>
@@ -100,6 +128,7 @@ export default function Sidebar() {
           href="/orders"
           className={navClassName("/orders")}
           aria-current={pathname === "/orders" ? "page" : undefined}
+          onClick={() => setMobileOpen(false)}
         >
           <span>Orders</span>
         </Link>
@@ -108,6 +137,7 @@ export default function Sidebar() {
           href="/analytics"
           className={navClassName("/analytics")}
           aria-current={pathname === "/analytics" ? "page" : undefined}
+          onClick={() => setMobileOpen(false)}
         >
           <span>Analytics</span>
         </Link>
@@ -120,6 +150,7 @@ export default function Sidebar() {
           href="/settings"
           className={navClassName("/settings")}
           aria-current={pathname === "/settings" ? "page" : undefined}
+          onClick={() => setMobileOpen(false)}
         >
           <span>Settings</span>
         </Link>
@@ -238,5 +269,6 @@ export default function Sidebar() {
         </div>
       )}
     </section>
+    </>
   );
 }

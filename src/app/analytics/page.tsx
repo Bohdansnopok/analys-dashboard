@@ -78,28 +78,28 @@ export default function AnalyticsPage() {
             </thead>
             <tbody>
               <tr>
-                <td><strong>Everyday backpack</strong><br />Accessories · SKU BP-104</td>
-                <td>284</td>
-                <td className="numeric">$8,520</td>
-                <td><span className="badge is-success">+18.4%</span></td>
+                <td data-label="Product"><span className="analytics__product-cell"><strong>Everyday backpack</strong><br />Accessories · SKU BP-104</span></td>
+                <td data-label="Units sold">284</td>
+                <td className="numeric" data-label="Revenue">$8,520</td>
+                <td data-label="Change"><span className="badge is-success">+18.4%</span></td>
               </tr>
               <tr>
-                <td><strong>Ceramic travel mug</strong><br />Home &amp; living · SKU MG-208</td>
-                <td>216</td>
-                <td className="numeric">$6,264</td>
-                <td><span className="badge is-success">+9.6%</span></td>
+                <td data-label="Product"><span className="analytics__product-cell"><strong>Ceramic travel mug</strong><br />Home &amp; living · SKU MG-208</span></td>
+                <td data-label="Units sold">216</td>
+                <td className="numeric" data-label="Revenue">$6,264</td>
+                <td data-label="Change"><span className="badge is-success">+9.6%</span></td>
               </tr>
               <tr>
-                <td><strong>Insulated bottle</strong><br />Accessories · SKU BT-310</td>
-                <td>192</td>
-                <td className="numeric">$5,760</td>
-                <td><span className="badge is-danger">−2.3%</span></td>
+                <td data-label="Product"><span className="analytics__product-cell"><strong>Insulated bottle</strong><br />Accessories · SKU BT-310</span></td>
+                <td data-label="Units sold">192</td>
+                <td className="numeric" data-label="Revenue">$5,760</td>
+                <td data-label="Change"><span className="badge is-danger">−2.3%</span></td>
               </tr>
               <tr>
-                <td><strong>Canvas weekend tote</strong><br />Bags · SKU BG-022</td>
-                <td>168</td>
-                <td className="numeric">$5,040</td>
-                <td><span className="badge is-success">+6.1%</span></td>
+                <td data-label="Product"><span className="analytics__product-cell"><strong>Canvas weekend tote</strong><br />Bags · SKU BG-022</span></td>
+                <td data-label="Units sold">168</td>
+                <td className="numeric" data-label="Revenue">$5,040</td>
+                <td data-label="Change"><span className="badge is-success">+6.1%</span></td>
               </tr>
             </tbody>
           </table>

@@ -252,6 +252,15 @@
     padding: 16px 13px 8px;
   }
 
+  .recent-orders__top-line {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+
+  .recent-orders__top-line .button {
+    align-self: flex-start;
+  }
+
   .recent-orders__table-wrap {
     margin-top: 14px;
   }

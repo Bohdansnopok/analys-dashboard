@@ -164,6 +164,15 @@
     align-items: flex-start;
   }
 
+  .settings__security-row {
+    flex-direction: column;
+    gap: 10px;
+  }
+
+  .settings__security-row > .button {
+    white-space: nowrap;
+  }
+
   .settings__actions {
     flex-wrap: wrap;
   }

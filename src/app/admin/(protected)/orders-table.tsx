@@ -343,10 +343,10 @@ export default function AdminOrderTable() {
           <tbody>
             {visibleOrders.map((order) => (
               <tr key={order.id}>
-                <td>
+                <td data-label="Order">
                   <span className="admin-order-id">#{order.id}</span>
                 </td>
-                <td>
+                <td data-label="Customer">
                   <span className="admin-order-customer">
                     <span
                       className={`avatar admin-order-avatar is-${order.avatarClass}`}
@@ -360,14 +360,14 @@ export default function AdminOrderTable() {
                     </span>
                   </span>
                 </td>
-                <td>{orderDate.format(new Date(`${order.date}T00:00:00Z`))}</td>
-                <td className="numeric">{currency.format(order.amount)}</td>
-                <td>
+                <td data-label="Date">{orderDate.format(new Date(`${order.date}T00:00:00Z`))}</td>
+                <td className="numeric" data-label="Amount">{currency.format(order.amount)}</td>
+                <td data-label="Status">
                   <span className={`badge is-${statusClass[order.status]}`}>
                     {order.status}
                   </span>
                 </td>
-                <td className="admin-order-action-cell">
+                <td className="admin-order-action-cell" data-label="Actions">
                   <button
                     className="icon-button admin-order-action"
                     type="button"

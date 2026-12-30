@@ -450,6 +450,92 @@ small,
   font-weight: 600;
 }
 
+@media (max-width: 1020px) {
+  .table-scroll {
+    overflow: visible;
+  }
+
+  .table-scroll .data-table {
+    display: block;
+    width: 100%;
+    min-width: 0 !important;
+    table-layout: auto;
+    border-collapse: separate;
+  }
+
+  .table-scroll .data-table thead {
+    display: none;
+  }
+
+  .table-scroll .data-table tbody {
+    display: grid;
+    gap: 10px;
+  }
+
+  .table-scroll .data-table tbody tr {
+    display: block;
+    overflow: hidden;
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-control);
+    background: var(--color-surface);
+  }
+
+  .table-scroll .data-table tbody tr:hover {
+    background: var(--color-surface);
+  }
+
+  .table-scroll .data-table tbody td {
+    display: flex;
+    min-width: 0;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 8px 12px;
+    border: 0;
+    text-align: right;
+  }
+
+  .table-scroll .data-table tbody td + td {
+    border-top: 1px solid var(--color-border);
+  }
+
+  .table-scroll .data-table tbody td::before {
+    flex: 0 0 34%;
+    color: var(--color-text-muted);
+    content: attr(data-label);
+    font-size: 9px;
+    font-weight: 600;
+    text-align: left;
+    text-transform: uppercase;
+  }
+
+  .table-scroll .data-table tbody td.admin-order-empty {
+    display: block;
+    text-align: center;
+  }
+
+  .recent-orders__table-wrap {
+    border-top: 0;
+  }
+
+  .recent-orders__table .recent-orders__customer {
+    justify-content: flex-end;
+    white-space: normal;
+    text-align: right;
+  }
+
+  .recent-orders__table .recent-orders__action-cell,
+  .admin-order-table .admin-order-action-cell {
+    justify-content: space-between;
+    text-align: right !important;
+  }
+
+  .analytics__top-products__table .analytics__product-cell {
+    flex: 1;
+    text-align: right;
+  }
+}
+
 .avatar {
   display: inline-grid;
   width: 28px;
@@ -625,4 +711,30 @@ main {
   min-height: 0;
   overflow: hidden;
   gap: 36px;
+}
+
+@media (max-width: 1020px) {
+  h1 {
+    font-size: 18px;
+  }
+
+  h2 {
+    font-size: 12px;
+  }
+
+  h3 {
+    font-size: 10px;
+  }
+
+  .eyebrow {
+    font-size: 8px;
+  }
+
+  .site-wrapper {
+    gap: 10px;
+  }
+
+  body {
+    padding: 0 20px;
+  }
 }

@@ -96,7 +96,7 @@ export default async function AdminPage() {
                 <thead><tr><th>Period</th><th>Revenue</th><th>Orders</th><th>Customers</th><th>Avg. order</th><th>Change</th></tr></thead>
                 <tbody>{periodMetrics.map((metric) => (
                   <tr key={metric.period}>
-                    <td><strong>{metric.period}</strong></td><td className="numeric">{metric.revenue}</td><td>{metric.orders}</td><td>{metric.customers}</td><td>{metric.average}</td><td><span className="badge is-success">{metric.change}</span></td>
+                    <td data-label="Period"><strong>{metric.period}</strong></td><td className="numeric" data-label="Revenue">{metric.revenue}</td><td data-label="Orders">{metric.orders}</td><td data-label="Customers">{metric.customers}</td><td data-label="Avg. order">{metric.average}</td><td data-label="Change"><span className="badge is-success">{metric.change}</span></td>
                   </tr>
                 ))}</tbody>
               </table>
@@ -149,7 +149,7 @@ export default async function AdminPage() {
               <table className="data-table admin-data-table admin-product-table">
                 <thead><tr><th>Product</th><th>Category</th><th>SKU</th><th>Units sold</th><th>Revenue</th><th>Change</th><th>Action</th></tr></thead>
                 <tbody>{products.map((product) => (
-                  <tr key={product.sku}><td><strong>{product.name}</strong></td><td>{product.category}</td><td>{product.sku}</td><td>{product.units}</td><td className="numeric">{product.revenue}</td><td><span className={`badge ${product.change.startsWith("−") ? "is-danger" : "is-success"}`}>{product.change}</span></td><td><button className="button admin-data-row-action" type="button">Edit</button></td></tr>
+                  <tr key={product.sku}><td data-label="Product"><strong>{product.name}</strong></td><td data-label="Category">{product.category}</td><td data-label="SKU">{product.sku}</td><td data-label="Units sold">{product.units}</td><td className="numeric" data-label="Revenue">{product.revenue}</td><td data-label="Change"><span className={`badge ${product.change.startsWith("−") ? "is-danger" : "is-success"}`}>{product.change}</span></td><td data-label="Actions"><button className="button admin-data-row-action" type="button">Edit</button></td></tr>
                 ))}</tbody>
               </table>
             </div>
