@@ -94,6 +94,15 @@
   white-space: nowrap;
 }
 
+.sidebar__profile__workspace {
+  overflow: hidden;
+  color: var(--color-text-muted);
+  font-size: 10px;
+  line-height: 1.35;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
 .sidebar__profile__name {
   color: var(--color-text);
   font-size: 13px;

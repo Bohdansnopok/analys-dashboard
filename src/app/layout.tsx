@@ -4,6 +4,7 @@ import "./globals.css";
 import Sidebar from "@/components/sidebar/sidebar";
 import Header from "@/components/header/header";
 import { DashboardPeriodProvider } from "@/components/dashboard-period/dashboard-period";
+import { DashboardSettingsProvider } from "@/components/dashboard-settings/dashboard-settings";
 
 const geistSans = Geist({
   variable: "--font-geist-sans",
@@ -25,13 +26,15 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
     <html lang="en" className={`${geistSans.variable} ${geistMono.variable}`}>
       <body>
         <DashboardPeriodProvider>
-          <div className="site-wrapper flex">
-            <Sidebar />
-            <main>
-              <Header />
-              {children}
-            </main>
-          </div>
+          <DashboardSettingsProvider>
+            <div className="site-wrapper flex">
+              <Sidebar />
+              <main>
+                <Header />
+                {children}
+              </main>
+            </div>
+          </DashboardSettingsProvider>
         </DashboardPeriodProvider>
       </body>
     </html>

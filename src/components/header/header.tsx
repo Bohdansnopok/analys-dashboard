@@ -80,7 +80,7 @@ export default function Header() {
           <h1 className="header__title">{currentPage.title}</h1>
           <p className="header__subtitle">{currentPage.subtitle}</p>
         </div>
-        {!isAdminRoute && (
+        {!isAdminRoute && pathname !== "/settings" && (
           <div className="header__actions" ref={actionsRef}>
             <div className="header__menu-wrap">
               <button

@@ -4,15 +4,19 @@ import { useEffect, useRef, useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { useDashboardSettings } from "@/components/dashboard-settings/dashboard-settings";
 import "./sidebar.css";
 import logo from "../../../public/logo.svg";
 
 export default function Sidebar() {
   const pathname = usePathname();
-  const [profileName, setProfileName] = useState("Jordan Davis");
-  const [profileRole, setProfileRole] = useState("Business owner");
+  const { settings, updateSettings } = useDashboardSettings();
+  const profileName = settings.profileName;
+  const profileRole = settings.profileRole;
   const [draftName, setDraftName] = useState(profileName);
   const [draftRole, setDraftRole] = useState(profileRole);
+  const [draftEmail, setDraftEmail] = useState(settings.profileEmail);
+  const [draftPhone, setDraftPhone] = useState(settings.profilePhone);
   const [profileMenuOpen, setProfileMenuOpen] = useState(false);
   const [profileEditorOpen, setProfileEditorOpen] = useState(false);
   const profileActionsRef = useRef<HTMLDivElement>(null);
@@ -52,14 +56,20 @@ export default function Sidebar() {
   function openProfileEditor() {
     setDraftName(profileName);
     setDraftRole(profileRole);
+    setDraftEmail(settings.profileEmail);
+    setDraftPhone(settings.profilePhone);
     setProfileMenuOpen(false);
     setProfileEditorOpen(true);
   }
 
   function saveProfile(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    setProfileName(draftName.trim() || profileName);
-    setProfileRole(draftRole.trim() || profileRole);
+    updateSettings({
+      profileName: draftName.trim() || profileName,
+      profileRole: draftRole.trim() || profileRole,
+      profileEmail: draftEmail.trim() || settings.profileEmail,
+      profilePhone: draftPhone.trim(),
+    });
     setProfileEditorOpen(false);
   }
 
@@ -136,6 +146,7 @@ export default function Sidebar() {
             <div className="sidebar__profile__info">
               <strong className="sidebar__profile__name">{profileName}</strong>
               <span className="sidebar__profile__role">{profileRole}</span>
+              <span className="sidebar__profile__workspace">{settings.workspaceName}</span>
             </div>
             <button
               className="sidebar__profile__menu"
@@ -190,6 +201,24 @@ export default function Sidebar() {
                   className="field"
                   value={draftRole}
                   onChange={(event) => setDraftRole(event.target.value)}
+                />
+              </label>
+              <label className="sidebar__profile-editor-field">
+                <span>Email</span>
+                <input
+                  className="field"
+                  type="email"
+                  value={draftEmail}
+                  onChange={(event) => setDraftEmail(event.target.value)}
+                />
+              </label>
+              <label className="sidebar__profile-editor-field">
+                <span>Phone</span>
+                <input
+                  className="field"
+                  type="tel"
+                  value={draftPhone}
+                  onChange={(event) => setDraftPhone(event.target.value)}
                 />
               </label>
               <div className="sidebar__profile-editor-actions">
