@@ -1,4 +1,4 @@
-export async function resizeAvatar(file: File, maxSize = 256): Promise<string> {
+export async function resizeAvatar(file: File, maxSize = 512): Promise<string> {
   if (!file.type.startsWith("image/")) {
     throw new Error("Choose an image file.");
   }
@@ -7,18 +7,19 @@ export async function resizeAvatar(file: File, maxSize = 256): Promise<string> {
   }
 
   const bitmap = await createImageBitmap(file);
-  const scale = Math.min(1, maxSize / Math.max(bitmap.width, bitmap.height));
-  const width = Math.max(1, Math.round(bitmap.width * scale));
-  const height = Math.max(1, Math.round(bitmap.height * scale));
+  const side = Math.min(bitmap.width, bitmap.height);
+  const sourceX = Math.round((bitmap.width - side) / 2);
+  const sourceY = Math.round((bitmap.height - side) / 2);
+  const size = maxSize;
   const canvas = document.createElement("canvas");
-  canvas.width = width;
-  canvas.height = height;
+  canvas.width = size;
+  canvas.height = size;
   const context = canvas.getContext("2d");
   if (!context) {
     bitmap.close();
     throw new Error("Could not process this image.");
   }
-  context.drawImage(bitmap, 0, 0, width, height);
+  context.drawImage(bitmap, sourceX, sourceY, side, side, 0, 0, size, size);
   bitmap.close();
-  return canvas.toDataURL("image/jpeg", 0.86);
+  return canvas.toDataURL("image/webp", 0.92);
 }

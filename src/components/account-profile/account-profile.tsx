@@ -6,6 +6,8 @@ export type AccountProfile = {
   id: string;
   username: string;
   email: string | null;
+  profileName: string | null;
+  avatarDataUrl: string | null;
 };
 
 type AccountProfileContextValue = {

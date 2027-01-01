@@ -16,7 +16,11 @@ export default function Sidebar() {
   const pathname = usePathname();
   const { settings, updateSettings } = useDashboardSettings();
   const accountContext = useOptionalAccountProfile();
-  const profileName = settings.profileName.trim() || accountContext?.profile.username || "Workspace owner";
+  const profileName =
+    settings.profileName.trim()
+    || accountContext?.profile.profileName?.trim()
+    || accountContext?.profile.username
+    || "Workspace owner";
   const profileEmail = accountContext ? accountContext.profile.email ?? "" : settings.profileEmail;
   const profileRole = settings.profileRole;
   const [draftFullName, setDraftFullName] = useState(settings.profileName);
@@ -86,7 +90,12 @@ export default function Sidebar() {
     const fullName = draftFullName.trim();
     const email = draftEmail.trim();
     if (accountContext) {
-      const result = await updateAccountProfile({ username, email });
+      const result = await updateAccountProfile({
+        username,
+        email,
+        profileName: fullName,
+        avatarDataUrl: draftAvatar,
+      });
       if (!result.profile) {
         setProfileError(result.error ?? "Could not update the account profile.");
         return;

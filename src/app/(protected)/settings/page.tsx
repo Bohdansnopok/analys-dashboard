@@ -72,7 +72,12 @@ export default function SettingsPage() {
       setSaved(false);
       return;
     }
-    const result = await updateAccountProfile({ username: accountUsername, email: accountEmail });
+    const result = await updateAccountProfile({
+      username: accountUsername,
+      email: accountEmail,
+      profileName: draft.profileName,
+      avatarDataUrl: draft.profileAvatarDataUrl,
+    });
     if (!result.profile) {
       setAccountError(result.error ?? "Could not update your account profile.");
       setSaved(false);

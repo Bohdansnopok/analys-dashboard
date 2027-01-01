@@ -28,6 +28,8 @@ export type AdminProfile = {
   id: string;
   username: string;
   email: string | null;
+  profileName: string | null;
+  avatarDataUrl: string | null;
 };
 
 function getSessionSecret() {
@@ -65,6 +67,8 @@ export async function registerAdminAccount(username: string, email: string, pass
     id: randomUUID(),
     username,
     email,
+    profileName: null,
+    avatarDataUrl: null,
     passwordSalt: salt.toString("base64url"),
     passwordHash: passwordHash.toString("base64url"),
     createdAt: Date.now(),
@@ -88,7 +92,13 @@ export async function verifyAdminCredentials(
   const passwordsMatch = timingSafeEqual(candidateHash, expectedHash);
 
   return account && passwordsMatch
-    ? { id: account.id, username: account.username, email: account.email }
+    ? {
+        id: account.id,
+        username: account.username,
+        email: account.email,
+        profileName: account.profileName,
+        avatarDataUrl: account.avatarDataUrl,
+      }
     : null;
 }
 
@@ -186,7 +196,15 @@ export async function getAdminSessionUser(): Promise<AdminProfile | null> {
   if (!session) return null;
 
   const account = findAdminById(session.userId, session.expiresAt);
-  return account ? { id: account.id, username: account.username, email: account.email } : null;
+  return account
+    ? {
+        id: account.id,
+        username: account.username,
+        email: account.email,
+        profileName: account.profileName,
+        avatarDataUrl: account.avatarDataUrl,
+      }
+    : null;
 }
 
 export function getAuthRateLimitSubjects(

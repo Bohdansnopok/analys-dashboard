@@ -16,7 +16,7 @@ import {
   getAdminSessionUser,
   type AdminProfile,
 } from "@/lib/admin-auth";
-import { updateAdminAccountProfile, writeWorkspaceSection } from "@/lib/admin-db";
+import { updateAdminAccountDetails, writeWorkspaceSection } from "@/lib/admin-db";
 
 export type AdminAuthState = {
   error?: string;
@@ -117,6 +117,8 @@ export type AccountProfileUpdateResult = {
 export async function updateAccountProfile(input: {
   username: string;
   email: string;
+  profileName?: string;
+  avatarDataUrl?: string;
 }): Promise<AccountProfileUpdateResult> {
   if (!isAdminAuthConfigured()) return { error: "Account updates are not configured." };
 
@@ -132,11 +134,25 @@ export async function updateAccountProfile(input: {
   if (email && (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || email.length > 254)) {
     return { error: "Enter a valid email address." };
   }
-  if (!updateAdminAccountProfile(current.id, username, email)) {
+  if (!updateAdminAccountDetails(
+    current.id,
+    username,
+    email,
+    input.profileName?.trim() ?? current.profileName ?? "",
+    input.avatarDataUrl ?? current.avatarDataUrl ?? "",
+  )) {
     return { error: "That username or email is already in use." };
   }
 
-  return { profile: { id: current.id, username, email } };
+  return {
+    profile: {
+      id: current.id,
+      username,
+      email,
+      profileName: input.profileName?.trim() || null,
+      avatarDataUrl: input.avatarDataUrl || null,
+    },
+  };
 }
 
 
