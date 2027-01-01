@@ -6,7 +6,7 @@ import type {
   ProductRecord,
 } from "@/components/dashboard-data/dashboard-data";
 
-export function applyOrderInventoryChange(
+export function applyOrderStockChange(
   products: ProductRecord[],
   order: OrderRecord,
   direction: 1 | -1,
@@ -15,12 +15,29 @@ export function applyOrderInventoryChange(
     const productItems = order.items?.filter((item) => item.sku === product.sku) ?? [];
     const quantity = productItems.reduce((total, item) => total + item.quantity, 0);
     if (!quantity) return product;
-    const revenue = productItems.reduce((total, item) => total + item.quantity * item.unitPrice, 0);
     return {
       ...product,
       stock: product.stock === undefined ? undefined : Math.max(0, product.stock + quantity * direction),
-      units: Math.max(0, product.units - quantity * direction),
-      revenue: Math.max(0, product.revenue - revenue * direction),
+    };
+  });
+}
+
+export function applyOrderSalesChange(
+  products: ProductRecord[],
+  order: OrderRecord,
+  direction: 1 | -1,
+): ProductRecord[] {
+  if (order.status !== "Completed") return products;
+
+  return products.map((product) => {
+    const productItems = order.items?.filter((item) => item.sku === product.sku) ?? [];
+    const quantity = productItems.reduce((total, item) => total + item.quantity, 0);
+    if (!quantity) return product;
+    const revenue = productItems.reduce((total, item) => total + item.quantity * item.unitPrice, 0);
+    return {
+      ...product,
+      units: Math.max(0, product.units + quantity * direction),
+      revenue: Math.max(0, product.revenue + revenue * direction),
     };
   });
 }
@@ -50,7 +67,7 @@ export function syncOrderIncome(
   const income: IncomeRecord = {
     id: previousIncome?.id ?? previousOrder?.incomeRecordId ?? `order-income-${nextOrder.id}`,
     date: nextOrder.date,
-    category: nextOrder.channel ?? "Online store",
+    category: "Orders",
     amount: nextOrder.amount,
     paymentMethod: nextOrder.paymentMethod ?? "Other",
     payee: nextOrder.customer,
@@ -71,15 +88,30 @@ export function updateOrderStatus(
 ): DashboardData {
   const previousOrder = current.orders.find((order) => order.id === orderId);
   if (!previousOrder || previousOrder.status === status) return current;
-  const synced = syncOrderIncome(current, previousOrder, { ...previousOrder, status });
+  const nextOrder = { ...previousOrder, status };
+  const synced = syncOrderIncome(current, previousOrder, nextOrder);
+  let products = synced.data.products;
+  if (previousOrder.status === "Completed" && status !== "Completed") {
+    products = applyOrderSalesChange(products, previousOrder, -1);
+  } else if (previousOrder.status !== "Completed" && status === "Completed") {
+    products = applyOrderSalesChange(products, nextOrder, 1);
+  }
   return {
     ...synced.data,
+    products,
     orders: current.orders.map((order) => order.id === orderId ? synced.order : order),
   };
 }
 
 export function deleteOrderWithRelations(current: DashboardData, order: OrderRecord): DashboardData {
-  let next = { ...current, products: applyOrderInventoryChange(current.products, order, 1) };
+  let next = {
+    ...current,
+    products: applyOrderSalesChange(
+      applyOrderStockChange(current.products, order, 1),
+      order,
+      -1,
+    ),
+  };
   const linkedIncome = order.incomeRecordId
     ? next.incomeRecords.find((record) => record.id === order.incomeRecordId)
     : undefined;
