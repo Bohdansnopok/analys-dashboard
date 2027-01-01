@@ -16,17 +16,17 @@ export default async function AdminLayout({ children }: { children: ReactNode })
 
   return (
     <AccountProfileProvider initialProfile={profile}>
-      <div className="site-wrapper flex">
-        <Sidebar />
-        <main>
-          <Header />
-          <DashboardDataProvider initialData={readWorkspaceSection(profile.id, "dashboard")}>
-            <DashboardSettingsProvider initialSettings={readWorkspaceSection(profile.id, "settings")}>
+      <DashboardDataProvider initialData={readWorkspaceSection(profile.id, "dashboard")}>
+        <DashboardSettingsProvider initialSettings={readWorkspaceSection(profile.id, "settings")}>
+          <div className="site-wrapper flex">
+            <Sidebar />
+            <main>
+              <Header />
               {children}
-            </DashboardSettingsProvider>
-          </DashboardDataProvider>
-        </main>
-      </div>
+            </main>
+          </div>
+        </DashboardSettingsProvider>
+      </DashboardDataProvider>
     </AccountProfileProvider>
   );
 }
