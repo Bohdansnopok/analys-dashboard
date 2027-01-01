@@ -14,6 +14,7 @@ export type DashboardSettings = {
   timeZone: string;
   orderUpdates: boolean;
   lowInventoryAlerts: boolean;
+  lowInventoryThreshold: number;
   weeklySummary: boolean;
 };
 
@@ -28,6 +29,7 @@ export const defaultDashboardSettings: DashboardSettings = {
   timeZone: "America/New_York",
   orderUpdates: true,
   lowInventoryAlerts: true,
+  lowInventoryThreshold: 5,
   weeklySummary: false,
 };
 

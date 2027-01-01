@@ -64,6 +64,11 @@ export default function SettingsPage() {
 
   async function saveSettings() {
     setAccountError("");
+    if (!Number.isInteger(draft.lowInventoryThreshold) || draft.lowInventoryThreshold < 0 || draft.lowInventoryThreshold > 10000) {
+      setAccountError("The low stock threshold must be a whole number from 0 to 10,000.");
+      setSaved(false);
+      return;
+    }
     const result = await updateAccountProfile({ username: accountUsername, email: accountEmail });
     if (!result.profile) {
       setAccountError(result.error ?? "Could not update your account profile.");
@@ -200,6 +205,7 @@ export default function SettingsPage() {
             <div><strong>Low inventory alerts</strong><p>Receive an alert when a product is running low</p></div>
             <SettingSwitch label="Low inventory alerts" enabled={draft.lowInventoryAlerts} onClick={() => toggleNotification("lowInventoryAlerts")} />
           </div>
+          {draft.lowInventoryAlerts && <label className="settings__field settings__inventory-threshold"><span>Low stock threshold (units)</span><input className="field" type="number" min="0" max="10000" step="1" value={draft.lowInventoryThreshold} onChange={(event) => updateDraft("lowInventoryThreshold", Number(event.target.value))} /></label>}
           <div className="settings__option">
             <div><strong>Weekly performance summary</strong><p>A quick overview of sales and store activity</p></div>
             <SettingSwitch label="Weekly performance summary" enabled={draft.weeklySummary} onClick={() => toggleNotification("weeklySummary")} />

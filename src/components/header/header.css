@@ -131,9 +131,85 @@
   white-space: nowrap;
 }
 
+.header__notifications {
+  min-height: 34px;
+  white-space: nowrap;
+}
+
+.header__notifications > svg {
+  width: 15px;
+  height: 15px;
+  fill: none;
+  stroke: currentColor;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-width: 1.5;
+}
+
+.header__notification-count {
+  display: inline-grid;
+  min-width: 18px;
+  height: 18px;
+  place-items: center;
+  padding-inline: 4px;
+  border-radius: 999px;
+  background: var(--color-danger);
+  color: white;
+  font-size: 11px;
+  line-height: 1;
+}
+
+.header__notifications-panel {
+  width: min(360px, calc(100vw - 28px));
+  max-height: min(460px, calc(100vh - 100px));
+  overflow-y: auto;
+  padding: 8px;
+}
+
+.header__notifications-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 8px 10px 10px;
+  color: var(--color-text);
+  font-size: 14px;
+}
+
+.header__notifications-read-all {
+  border: 0;
+  background: transparent;
+  color: var(--color-primary);
+  cursor: pointer;
+  font: inherit;
+  font-size: 12px;
+}
+
+.header__notification {
+  display: grid;
+  width: 100%;
+  gap: 4px;
+  padding: 10px;
+  border: 0;
+  border-top: 1px solid var(--color-border);
+  background: transparent;
+  color: var(--color-text);
+  cursor: pointer;
+  text-align: left;
+}
+
+.header__notification:hover { background: var(--color-surface-muted); }
+.header__notification.is-read { color: var(--color-text-secondary); }
+.header__notification-title { display: flex; align-items: center; gap: 7px; font-size: 13px; font-weight: 600; }
+.header__notification-title i { width: 7px; height: 7px; border-radius: 50%; background: var(--color-primary); }
+.header__notification-body, .header__notification-date { color: var(--color-text-secondary); font-size: 12px; }
+.header__notifications-empty { margin: 0; padding: 12px 10px; color: var(--color-text-secondary); font-size: 13px; }
+
 @media (max-width: 560px) {
   .header__logout {
     padding-inline: 9px;
     font-size: 11px;
   }
+
+  .header__notifications > span:nth-child(2) { display: none; }
 }

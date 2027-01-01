@@ -189,3 +189,7 @@
   display: grid;
   gap: 12px;
 }
+.settings__inventory-threshold {
+  max-width: 260px;
+  margin-top: 18px;
+}

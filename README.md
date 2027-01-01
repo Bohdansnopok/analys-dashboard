@@ -17,6 +17,8 @@ SQLite is the current persistence layer until an external database is configured
 
 Workspace data is stored as account-scoped JSON documents in SQLite. CSV export downloads order, income, and expense records. PDF export opens the browser print dialog; choose “Save as PDF”.
 
+The dashboard includes persisted in-app notifications for order updates, low stock, and a rolling 7-day summary. Each account can choose its alert types and low-stock threshold in Settings.
+
 ## Commands
 
 - `npm run dev` — start the development server

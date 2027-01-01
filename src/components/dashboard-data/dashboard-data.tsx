@@ -49,6 +49,7 @@ export type AdminNote = {
   createdAt: number;
   createdBy: string;
 };
+export type WorkspaceNotificationRead = string;
 export type OrderLineItem = {
   sku: string;
   productName: string;
@@ -85,6 +86,7 @@ export type DashboardData = {
   expenseRecords: ExpenseRecord[];
   notes: AdminNote[];
   orders: OrderRecord[];
+  readNotificationIds: WorkspaceNotificationRead[];
 };
 
 export const defaultDashboardData: DashboardData = {
@@ -107,6 +109,7 @@ export const defaultDashboardData: DashboardData = {
   expenseRecords: [],
   notes: [],
   orders: [],
+  readNotificationIds: [],
 };
 
 type DashboardDataContextValue = {
@@ -185,6 +188,7 @@ function mergeStoredData(value: unknown): DashboardData {
     })(),
     notes: Array.isArray(stored.notes) ? stored.notes : defaultDashboardData.notes,
     orders: Array.isArray(stored.orders) ? stored.orders : defaultDashboardData.orders,
+    readNotificationIds: Array.isArray(stored.readNotificationIds) ? stored.readNotificationIds : [],
   };
 }
 

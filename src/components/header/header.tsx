@@ -4,6 +4,8 @@ import { useEffect, useRef, useState } from "react";
 import { usePathname } from "next/navigation";
 import { logoutAdmin } from "@/app/admin/actions";
 import { useDashboardData } from "@/components/dashboard-data/dashboard-data";
+import { useDashboardSettings } from "@/components/dashboard-settings/dashboard-settings";
+import { buildDashboardNotifications } from "@/lib/dashboard-notifications";
 import {
   DASHBOARD_PERIODS,
   useDashboardPeriod,
@@ -46,13 +48,24 @@ const pageCopy: Record<string, { title: string; subtitle: string }> = {
 };
 
 export default function Header() {
-  const [openMenu, setOpenMenu] = useState<"range" | "export" | null>(null);
+  const [openMenu, setOpenMenu] = useState<"range" | "export" | "notifications" | null>(null);
   const actionsRef = useRef<HTMLDivElement>(null);
   const { period, setPeriod } = useDashboardPeriod();
-  const { data } = useDashboardData();
+  const { data, updateData } = useDashboardData();
+  const { settings } = useDashboardSettings();
   const pathname = usePathname();
   const currentPage = pageCopy[pathname] ?? pageCopy["/"];
   const isAdminRoute = pathname.startsWith("/admin");
+  const notifications = buildDashboardNotifications(data, settings);
+  const unreadNotifications = notifications.filter((item) => !data.readNotificationIds.includes(item.id));
+
+  function markNotificationsRead(ids: string[]) {
+    if (ids.length === 0) return;
+    updateData((current) => ({
+      ...current,
+      readNotificationIds: [...new Set([...current.readNotificationIds, ...ids])].slice(-500),
+    }));
+  }
 
   function exportCsv() {
     const rows: string[][] = [
@@ -207,6 +220,34 @@ export default function Header() {
               )}
             </div>
           </>}
+          <div className="header__menu-wrap">
+            <button
+              className="button header__notifications"
+              type="button"
+              aria-expanded={openMenu === "notifications"}
+              aria-controls="header-notifications-menu"
+              onClick={() => setOpenMenu(openMenu === "notifications" ? null : "notifications")}
+            >
+              <svg aria-hidden="true" viewBox="0 0 16 16"><path d="M3.2 6.5a4.8 4.8 0 0 1 9.6 0c0 5.1 1.7 5.1 1.7 6.1H1.5c0-1 1.7-1 1.7-6.1ZM6.2 14h3.6" /></svg>
+              <span>Notifications</span>
+              {unreadNotifications.length > 0 && <span className="header__notification-count">{unreadNotifications.length}</span>}
+            </button>
+            {openMenu === "notifications" && <section className="header__dropdown header__dropdown--right header__notifications-panel" id="header-notifications-menu" aria-label="Workspace notifications">
+              <div className="header__notifications-heading">
+                <strong>Notifications</strong>
+                {unreadNotifications.length > 0 && <button className="header__notifications-read-all" type="button" onClick={() => markNotificationsRead(unreadNotifications.map((item) => item.id))}>Mark all read</button>}
+              </div>
+              {notifications.length === 0 && <p className="header__notifications-empty">No notifications. Enable alerts in Settings or add workspace records.</p>}
+              {notifications.map((notification) => {
+                const isRead = data.readNotificationIds.includes(notification.id);
+                return <button className={`header__notification${isRead ? " is-read" : ""}`} type="button" key={notification.id} onClick={() => markNotificationsRead([notification.id])}>
+                  <span className="header__notification-title">{!isRead && <i aria-hidden="true" />}{notification.title}</span>
+                  <span className="header__notification-body">{notification.body}</span>
+                  <span className="header__notification-date">{notification.date}</span>
+                </button>;
+              })}
+            </section>}
+          </div>
           <form action={logoutAdmin}>
             <button className="button header__logout" type="submit">Sign out</button>
           </form>
