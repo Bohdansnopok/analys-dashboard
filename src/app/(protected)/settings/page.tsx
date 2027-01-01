@@ -42,7 +42,11 @@ export default function SettingsPage() {
   const [accountUsername, setAccountUsername] = useState(account.profile.username);
   const [accountEmail, setAccountEmail] = useState(account.profile.email ?? "");
   const [accountError, setAccountError] = useState("");
-  const [draft, setDraft] = useState<DashboardSettings>(settings);
+  const [draft, setDraft] = useState<DashboardSettings>({
+    ...settings,
+    profileName: settings.profileName || account.profile.profileName || "",
+    profileAvatarDataUrl: settings.profileAvatarDataUrl || account.profile.avatarDataUrl || "",
+  });
   const [saved, setSaved] = useState(false);
   const [passwordDialogOpen, setPasswordDialogOpen] = useState(false);
   const [passwordNotice, setPasswordNotice] = useState("");
@@ -54,8 +58,14 @@ export default function SettingsPage() {
   const [avatarError, setAvatarError] = useState("");
 
   useEffect(() => {
-    startTransition(() => setDraft(settings));
-  }, [settings]);
+    startTransition(() =>
+      setDraft({
+        ...settings,
+        profileName: settings.profileName || account.profile.profileName || "",
+        profileAvatarDataUrl: settings.profileAvatarDataUrl || account.profile.avatarDataUrl || "",
+      }),
+    );
+  }, [settings, account.profile.profileName, account.profile.avatarDataUrl]);
 
   function updateDraft<Key extends keyof DashboardSettings>(
     key: Key,

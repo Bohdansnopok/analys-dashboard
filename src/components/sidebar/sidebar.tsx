@@ -21,6 +21,10 @@ export default function Sidebar() {
     || accountContext?.profile.profileName?.trim()
     || accountContext?.profile.username
     || "Workspace owner";
+  const profileAvatar =
+    settings.profileAvatarDataUrl
+    || accountContext?.profile.avatarDataUrl
+    || "";
   const profileEmail = accountContext ? accountContext.profile.email ?? "" : settings.profileEmail;
   const profileRole = settings.profileRole;
   const [draftFullName, setDraftFullName] = useState(settings.profileName);
@@ -73,12 +77,12 @@ export default function Sidebar() {
   }, [pathname]);
 
   function openProfileEditor() {
-    setDraftFullName(settings.profileName);
+    setDraftFullName(settings.profileName || accountContext?.profile.profileName || "");
     setDraftUsername(accountContext?.profile.username ?? profileName);
     setDraftRole(profileRole);
     setDraftEmail(profileEmail);
     setDraftPhone(settings.profilePhone);
-    setDraftAvatar(settings.profileAvatarDataUrl);
+    setDraftAvatar(settings.profileAvatarDataUrl || accountContext?.profile.avatarDataUrl || "");
     setProfileError("");
     setProfileMenuOpen(false);
     setProfileEditorOpen(true);
@@ -218,8 +222,8 @@ export default function Sidebar() {
             </div>
           )}
           <div className="sidebar__profile">
-            {settings.profileAvatarDataUrl ? (
-              <img className="sidebar__profile__avatar" src={settings.profileAvatarDataUrl} alt={`${profileName} avatar`} />
+            {profileAvatar ? (
+              <img className="sidebar__profile__avatar" src={profileAvatar} alt={`${profileName} avatar`} />
             ) : (
               <div className="sidebar__profile__avatar" aria-hidden="true">
                 {initials}
