@@ -1,6 +1,6 @@
 "use client";
 
-import { createContext, startTransition, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { saveWorkspaceSection } from "@/app/admin/actions";
 
 export type DashboardSettings = {
@@ -40,8 +40,6 @@ type SettingsContextValue = {
 };
 
 const DashboardSettingsContext = createContext<SettingsContextValue | null>(null);
-const storageKey = "metricflow-dashboard-settings";
-
 export function DashboardSettingsProvider({ children, initialSettings = null }: { children: ReactNode; initialSettings?: unknown }) {
   const [settings, setSettings] = useState(() => ({ ...defaultDashboardSettings, ...(initialSettings && typeof initialSettings === "object" ? initialSettings : {}) } as DashboardSettings));
   const settingsRef = useRef(settings);
@@ -49,23 +47,13 @@ export function DashboardSettingsProvider({ children, initialSettings = null }: 
   const [persistence, setPersistence] = useState<"saved" | "saving" | "error">("saved");
 
   useEffect(() => {
-    if (initialSettings) return;
-    try {
-      const stored = window.localStorage.getItem(storageKey);
-      if (stored) {
-        const next = { ...defaultDashboardSettings, ...JSON.parse(stored) };
-        settingsRef.current = next;
-        startTransition(() => setSettings(next));
-        saveQueue.current = saveQueue.current.then(async () => {
-          const result = await saveWorkspaceSection("settings", next);
-          setPersistence(result.success ? "saved" : "error");
-          if (result.success) window.localStorage.removeItem(storageKey);
-        }).catch(() => setPersistence("error"));
-      }
-    } catch {
-      // Keep server-provided settings if legacy browser data is unavailable.
-    }
-  }, [initialSettings]);
+    saveQueue.current = saveQueue.current
+      .then(async () => {
+        const result = await saveWorkspaceSection("settings", settingsRef.current);
+        setPersistence(result.success ? "saved" : "error");
+      })
+      .catch(() => setPersistence("error"));
+  }, []);
 
   const updateSettings = useCallback((updates: Partial<DashboardSettings>) => {
     const next = { ...settingsRef.current, ...updates };

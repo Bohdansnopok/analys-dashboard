@@ -2,7 +2,6 @@
 
 import {
   createContext,
-  startTransition,
   useCallback,
   useContext,
   useEffect,
@@ -121,8 +120,6 @@ type DashboardDataContextValue = {
 };
 
 const DashboardDataContext = createContext<DashboardDataContextValue | null>(null);
-const storageKey = "metricflow-dashboard-data";
-
 function mergeStoredData(value: unknown): DashboardData {
   if (!value || typeof value !== "object") return defaultDashboardData;
   const stored = value as Partial<DashboardData>;
@@ -257,31 +254,13 @@ export function DashboardDataProvider({ children, initialData = null }: { childr
   const [persistence, setPersistence] = useState<"saved" | "saving" | "error">("saved");
 
   useEffect(() => {
-    if (initialData) {
-      saveQueue.current = saveQueue.current
-        .then(async () => {
-          const result = await saveWorkspaceSection("dashboard", dataRef.current);
-          setPersistence(result.success ? "saved" : "error");
-        })
-        .catch(() => setPersistence("error"));
-      return;
-    }
-    try {
-      const stored = window.localStorage.getItem(storageKey);
-      if (stored) {
-        const next = mergeStoredData(JSON.parse(stored));
-        dataRef.current = next;
-        startTransition(() => setData(next));
-        saveQueue.current = saveQueue.current.then(async () => {
-          const result = await saveWorkspaceSection("dashboard", next);
-          setPersistence(result.success ? "saved" : "error");
-          if (result.success) window.localStorage.removeItem(storageKey);
-        }).catch(() => setPersistence("error"));
-      }
-    } catch {
-      // Keep the server-provided workspace if legacy browser data is unavailable.
-    }
-  }, [initialData]);
+    saveQueue.current = saveQueue.current
+      .then(async () => {
+        const result = await saveWorkspaceSection("dashboard", dataRef.current);
+        setPersistence(result.success ? "saved" : "error");
+      })
+      .catch(() => setPersistence("error"));
+  }, []);
 
   const updateData = useCallback((update: (current: DashboardData) => DashboardData) => {
     const next = update(dataRef.current);
