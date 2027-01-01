@@ -25,6 +25,71 @@ export function applyOrderInventoryChange(
   });
 }
 
+export function syncOrderIncome(
+  current: DashboardData,
+  previousOrder: OrderRecord | undefined,
+  nextOrder: OrderRecord,
+): { data: DashboardData; order: OrderRecord } {
+  const previousIncome = previousOrder?.incomeRecordId
+    ? current.incomeRecords.find((record) => record.id === previousOrder.incomeRecordId)
+    : undefined;
+  let data = current;
+  let incomeRecords = current.incomeRecords;
+  if (previousIncome) {
+    data = changeIncomeTotals(data, previousIncome, -1);
+    incomeRecords = incomeRecords.filter((record) => record.id !== previousIncome.id);
+  }
+
+  if (nextOrder.status !== "Completed") {
+    return {
+      data: { ...data, incomeRecords },
+      order: { ...nextOrder, incomeRecordId: undefined },
+    };
+  }
+
+  const income: IncomeRecord = {
+    id: previousIncome?.id ?? previousOrder?.incomeRecordId ?? `order-income-${nextOrder.id}`,
+    date: nextOrder.date,
+    category: nextOrder.channel ?? "Online store",
+    amount: nextOrder.amount,
+    paymentMethod: nextOrder.paymentMethod ?? "Other",
+    payee: nextOrder.customer,
+    details: [`Order ${nextOrder.id}`, nextOrder.details].filter(Boolean).join(" · "),
+  };
+  data = changeIncomeTotals(data, income, 1);
+  incomeRecords = [...incomeRecords, income];
+  return {
+    data: { ...data, incomeRecords },
+    order: { ...nextOrder, incomeRecordId: income.id },
+  };
+}
+
+export function updateOrderStatus(
+  current: DashboardData,
+  orderId: string,
+  status: OrderRecord["status"],
+): DashboardData {
+  const previousOrder = current.orders.find((order) => order.id === orderId);
+  if (!previousOrder || previousOrder.status === status) return current;
+  const synced = syncOrderIncome(current, previousOrder, { ...previousOrder, status });
+  return {
+    ...synced.data,
+    orders: current.orders.map((order) => order.id === orderId ? synced.order : order),
+  };
+}
+
+export function deleteOrderWithRelations(current: DashboardData, order: OrderRecord): DashboardData {
+  let next = { ...current, products: applyOrderInventoryChange(current.products, order, 1) };
+  const linkedIncome = order.incomeRecordId
+    ? next.incomeRecords.find((record) => record.id === order.incomeRecordId)
+    : undefined;
+  if (linkedIncome) {
+    next = changeIncomeTotals(next, linkedIncome, -1);
+    next = { ...next, incomeRecords: next.incomeRecords.filter((record) => record.id !== linkedIncome.id) };
+  }
+  return { ...next, orders: next.orders.filter((item) => item.id !== order.id) };
+}
+
 export function calculateNetIncome(income: number, expenses: number) {
   return income - expenses;
 }

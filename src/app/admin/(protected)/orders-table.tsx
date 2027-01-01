@@ -4,7 +4,7 @@ import { createPortal } from "react-dom";
 import { useDashboardData, type OrderRecord, type OrderStatus } from "@/components/dashboard-data/dashboard-data";
 import { formatCalendarDate, formatCurrency } from "@/lib/format";
 import { useDashboardSettings } from "@/components/dashboard-settings/dashboard-settings";
-import { applyOrderInventoryChange } from "@/lib/dashboard-transactions";
+import { deleteOrderWithRelations, updateOrderStatus } from "@/lib/dashboard-transactions";
 import { useEffect, useRef, useState, type MouseEvent } from "react";
 
 type OrderMenuPosition = {
@@ -332,7 +332,7 @@ export default function AdminOrderTable({
               role="menuitem"
               onClick={() => {
                 const statuses: OrderStatus[] = ["Pending", "Processing", "Completed"];
-                updateData((current) => ({ ...current, orders: current.orders.map((order) => order.id === openOrderMenu.orderId ? { ...order, status: statuses[(statuses.indexOf(order.status) + 1) % statuses.length] } : order) }));
+                updateData((current) => updateOrderStatus(current, openOrderMenu.orderId, statuses[(statuses.indexOf(orders.find((order) => order.id === openOrderMenu.orderId)?.status ?? "Pending") + 1) % statuses.length]));
                 setOpenOrderMenu(null);
               }}
             >
@@ -348,11 +348,7 @@ export default function AdminOrderTable({
                 } else {
                   const order = orders.find((item) => item.id === openOrderMenu.orderId);
                   if (order && window.confirm(`Delete order ${order.id}?`)) {
-                    updateData((current) => ({
-                      ...current,
-                      products: applyOrderInventoryChange(current.products, order, 1),
-                      orders: current.orders.filter((item) => item.id !== order.id),
-                    }));
+                    updateData((current) => deleteOrderWithRelations(current, order));
                   }
                 }
                 setOpenOrderMenu(null);

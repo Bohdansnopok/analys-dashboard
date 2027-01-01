@@ -69,6 +69,7 @@ export type OrderRecord = {
   paymentMethod?: string;
   channel?: string;
   details?: string;
+  incomeRecordId?: string;
 };
 
 export type DashboardData = {

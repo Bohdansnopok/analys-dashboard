@@ -70,7 +70,7 @@ export default function Header() {
   function exportCsv() {
     const rows: string[][] = [
       ["Type", "Date", "Reference", "Customer or category", "Status", "Amount", "Details"],
-      ...data.orders.map((order) => ["Order", order.date, order.id, order.customer, order.status, String(order.amount), order.email]),
+      ...data.orders.map((order) => ["Order", order.date, order.id, order.customer, order.status, String(order.amount), [order.email, order.items?.map((item) => `${item.quantity} × ${item.productName}`).join("; "), order.details].filter(Boolean).join(" · ")]),
       ...data.incomeRecords.map((record) => ["Income", record.date, record.id, record.category, "", String(record.amount), [record.payee, record.paymentMethod, record.details].filter(Boolean).join(" · ")]),
       ...data.expenseRecords.map((record) => ["Expense", record.date, record.id, record.category, "", String(record.amount), [record.payee, record.paymentMethod, record.details].filter(Boolean).join(" · ")]),
     ];

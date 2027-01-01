@@ -15,6 +15,8 @@ import {
   applyOrderInventoryChange,
   changeExpenseTotals,
   changeIncomeTotals,
+  deleteOrderWithRelations,
+  syncOrderIncome,
 } from "@/lib/dashboard-transactions";
 import { formatCalendarDate, formatCurrency, formatDate } from "@/lib/format";
 import { useDashboardSettings } from "@/components/dashboard-settings/dashboard-settings";
@@ -211,6 +213,7 @@ export default function AdminPage() {
       const previousOrder = editingOrderId
         ? current.orders.find((item) => item.id === editingOrderId)
         : undefined;
+      const syncedIncome = syncOrderIncome(current, previousOrder, order);
       const products = previousOrder
         ? applyOrderInventoryChange(current.products, previousOrder, 1)
         : current.products;
@@ -220,12 +223,12 @@ export default function AdminPage() {
         ? { ...existingCustomer, name: customer }
         : { id: crypto.randomUUID(), name: customer, email: order.email, phone: "", company: "" };
       return {
-        ...current,
+        ...syncedIncome.data,
         products: updatedProducts,
         customers: existingCustomer
           ? current.customers.map((item) => item.id === existingCustomer.id ? customerRecord : item)
           : [...current.customers, customerRecord],
-        orders: [order, ...current.orders.filter((item) => item.id !== editingOrderId && item.id !== id)],
+        orders: [syncedIncome.order, ...current.orders.filter((item) => item.id !== editingOrderId && item.id !== id)],
       };
     });
     event.currentTarget.reset();
@@ -251,11 +254,7 @@ export default function AdminPage() {
   function deleteOrder(orderId: string) {
     const order = data.orders.find((item) => item.id === orderId);
     if (!order || !window.confirm(`Delete order ${orderId}?`)) return;
-    updateData((current) => ({
-      ...current,
-      products: applyOrderInventoryChange(current.products, order, 1),
-      orders: current.orders.filter((item) => item.id !== orderId),
-    }));
+    updateData((current) => deleteOrderWithRelations(current, order));
     if (editingOrderId === orderId) {
       setEditingOrderId(null);
       setOrderItems([]);
@@ -802,7 +801,7 @@ export default function AdminPage() {
 
       <section className="panel admin-order-create" aria-labelledby="admin-order-create-title">
         <div className="admin-section-heading">
-          <div><h3 id="admin-order-create-title">{editingOrderId ? `Edit order ${editingOrderId}` : "Add order"}</h3><p>Add catalog products to track sales and update stock, or enter a manual order amount.</p></div>
+          <div><h3 id="admin-order-create-title">{editingOrderId ? `Edit order ${editingOrderId}` : "Add order"}</h3><p>Add catalog products to track sales and update stock. Completed orders are also recorded as income.</p></div>
           <span className="admin-required-note">* Required</span>
         </div>
         <form className="admin-order-form" id="admin-order-form" onSubmit={saveOrder}>
