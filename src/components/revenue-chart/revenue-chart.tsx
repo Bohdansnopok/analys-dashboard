@@ -232,7 +232,7 @@ function OrderStatusPanel({ statuses }: { statuses: OrderStatusDatum[] }) {
       <header className="panel-header order-status__header">
         <div>
           <h2 className="order-status__title">Order status</h2>
-          <p className="order-status__subtitle">Current order breakdown</p>
+          <p className="order-status__subtitle">Order breakdown for the selected period</p>
         </div>
       </header>
 
@@ -268,7 +268,7 @@ function OrderStatusPanel({ statuses }: { statuses: OrderStatusDatum[] }) {
         </div>
       </div>
 
-      {totalOrders === 0 && <p className="order-status__empty">Order status totals will appear after you add orders.</p>}
+      {totalOrders === 0 && <p className="order-status__empty">No orders in the selected period.</p>}
 
       <ul className="status-list order-status__list">
         {statusItems.map((status) => (
@@ -295,11 +295,6 @@ export default function RevenueChart({
   const { period } = useDashboardPeriod();
   const { data } = useDashboardData();
   const { settings } = useDashboardSettings();
-  const actualOrderStatuses: OrderStatusDatum[] = [
-    { label: "Completed", count: data.orders.filter((order) => order.status === "Completed").length, kind: "completed" },
-    { label: "Processing", count: data.orders.filter((order) => order.status === "Processing").length, kind: "processing" },
-    { label: "Pending", count: data.orders.filter((order) => order.status === "Pending").length, kind: "pending" },
-  ];
   const chartRevenueData = revenueData.length ? revenueData : data.revenuePoints;
   const [granularity, setGranularity] = useState<ChartGranularity>("Daily");
   const [browseState, setBrowseState] = useState<{
@@ -334,6 +329,17 @@ export default function RevenueChart({
   }, []);
 
   const range = today ? getPeriodRange(period, today, browseOffset) : null;
+  const ordersInSelectedRange = range
+    ? data.orders.filter((order) => {
+        const date = parseDateKey(order.date);
+        return date !== null && date >= range.start && date <= range.end;
+      })
+    : [];
+  const actualOrderStatuses: OrderStatusDatum[] = [
+    { label: "Completed", count: ordersInSelectedRange.filter((order) => order.status === "Completed").length, kind: "completed" },
+    { label: "Processing", count: ordersInSelectedRange.filter((order) => order.status === "Processing").length, kind: "processing" },
+    { label: "Pending", count: ordersInSelectedRange.filter((order) => order.status === "Pending").length, kind: "pending" },
+  ];
   const currentBuckets = range
     ? makeBuckets(range.start, range.end, granularity)
     : [];
