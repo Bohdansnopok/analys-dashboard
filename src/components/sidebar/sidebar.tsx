@@ -150,6 +150,15 @@ export default function Sidebar() {
         </Link>
 
         <Link
+          href="/customers"
+          className={navClassName("/customers")}
+          aria-current={pathname === "/customers" ? "page" : undefined}
+          onClick={() => setMobileOpen(false)}
+        >
+          <span>Customers</span>
+        </Link>
+
+        <Link
           href="/analytics"
           className={navClassName("/analytics")}
           aria-current={pathname === "/analytics" ? "page" : undefined}
