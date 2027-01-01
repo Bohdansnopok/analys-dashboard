@@ -126,19 +126,55 @@ const storageKey = "metricflow-dashboard-data";
 function mergeStoredData(value: unknown): DashboardData {
   if (!value || typeof value !== "object") return defaultDashboardData;
   const stored = value as Partial<DashboardData>;
-  const storedIncomeRecords = Array.isArray(stored.incomeRecords)
-    ? stored.incomeRecords
-    : [];
+  const storedIncomeRecords = Array.isArray(stored.incomeRecords) ? stored.incomeRecords : [];
   const storedExpenseRecords = Array.isArray(stored.expenseRecords)
     ? stored.expenseRecords
     : [];
-  const incomeRecords = storedIncomeRecords.map((record) =>
-    record.id.startsWith("order-income-") ? { ...record, category: "Orders" } : record,
-  );
   const expenseRecords = storedExpenseRecords;
   const storedOrders = Array.isArray(stored.orders) ? stored.orders : [];
+  const incomeRecordsById = new Map(
+    storedIncomeRecords.map((record) => [record.id, record]),
+  );
+  const migratedIncomeRecords = [...storedIncomeRecords];
+  const migratedOrders = storedOrders.map((order) => {
+    const linkedIncome = order.incomeRecordId
+      ? incomeRecordsById.get(order.incomeRecordId)
+      : undefined;
+    const incomeId =
+      linkedIncome?.id ??
+      migratedIncomeRecords.find(
+        (record) =>
+          record.details?.includes(`Order ${order.id}`) ||
+          (record.id === `order-income-${order.id}`),
+      )?.id ??
+      `order-income-${order.id}`;
+    const existingIncome = incomeRecordsById.get(incomeId);
+    const income: IncomeRecord =
+      existingIncome
+        ? { ...existingIncome, category: "Orders", date: order.date, amount: order.amount, payee: order.customer }
+        : {
+            id: incomeId,
+            date: order.date,
+            category: "Orders",
+            amount: order.amount,
+            paymentMethod: order.paymentMethod ?? "Other",
+            payee: order.customer,
+            details: [`Order ${order.id}`, order.details].filter(Boolean).join(" · "),
+          };
+
+    if (!existingIncome) migratedIncomeRecords.push(income);
+    else {
+      const index = migratedIncomeRecords.findIndex((record) => record.id === incomeId);
+      if (index >= 0) migratedIncomeRecords[index] = income;
+    }
+    incomeRecordsById.set(incomeId, income);
+    return { ...order, incomeRecordId: incomeId };
+  });
+  const incomeRecords = migratedIncomeRecords.map((record) =>
+    record.id.startsWith("order-income-") ? { ...record, category: "Orders" } : record,
+  );
   const products = (Array.isArray(stored.products) ? stored.products : []).map((product) => {
-    const completedItems = storedOrders
+    const completedItems = migratedOrders
       .filter((order) => order.status === "Completed")
       .flatMap((order) => order.items ?? [])
       .filter((item) => item.sku === product.sku);
@@ -209,7 +245,7 @@ function mergeStoredData(value: unknown): DashboardData {
       };
     })(),
     notes: Array.isArray(stored.notes) ? stored.notes : defaultDashboardData.notes,
-    orders: storedOrders,
+    orders: migratedOrders,
     readNotificationIds: Array.isArray(stored.readNotificationIds) ? stored.readNotificationIds : [],
   };
 }
@@ -221,7 +257,15 @@ export function DashboardDataProvider({ children, initialData = null }: { childr
   const [persistence, setPersistence] = useState<"saved" | "saving" | "error">("saved");
 
   useEffect(() => {
-    if (initialData) return;
+    if (initialData) {
+      saveQueue.current = saveQueue.current
+        .then(async () => {
+          const result = await saveWorkspaceSection("dashboard", dataRef.current);
+          setPersistence(result.success ? "saved" : "error");
+        })
+        .catch(() => setPersistence("error"));
+      return;
+    }
     try {
       const stored = window.localStorage.getItem(storageKey);
       if (stored) {

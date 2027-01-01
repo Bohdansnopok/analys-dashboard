@@ -57,13 +57,6 @@ export function syncOrderIncome(
     incomeRecords = incomeRecords.filter((record) => record.id !== previousIncome.id);
   }
 
-  if (nextOrder.status !== "Completed") {
-    return {
-      data: { ...data, incomeRecords },
-      order: { ...nextOrder, incomeRecordId: undefined },
-    };
-  }
-
   const income: IncomeRecord = {
     id: previousIncome?.id ?? previousOrder?.incomeRecordId ?? `order-income-${nextOrder.id}`,
     date: nextOrder.date,
