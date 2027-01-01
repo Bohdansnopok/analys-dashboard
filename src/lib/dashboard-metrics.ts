@@ -92,11 +92,12 @@ function summarize(data: DashboardData, range: DateRange): MetricResult {
   const customers = [...firstOrderByCustomer.values()].filter(
     (date) => date >= range.start && date <= range.end,
   ).length;
+  const orderValue = ordersInRange.reduce((total, order) => total + order.amount, 0);
   return {
     revenue: income,
     orders: ordersInRange.length,
     customers,
-    averageOrderValue: ordersInRange.length ? income / ordersInRange.length : 0,
+    averageOrderValue: ordersInRange.length ? orderValue / ordersInRange.length : 0,
   };
 }
 

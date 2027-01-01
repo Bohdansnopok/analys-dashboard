@@ -14,8 +14,8 @@ const geistMono = Geist_Mono({
 });
 
 export const metadata: Metadata = {
-  title: "Analytics dash",
-  description: "",
+  title: "MetricFlow — Business Analytics",
+  description: "Track business performance, orders, income, expenses and customers in one workspace.",
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {

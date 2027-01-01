@@ -44,7 +44,7 @@ export default function AdminRegisterForm() {
             name="password"
             type="password"
             autoComplete="new-password"
-            minLength={4}
+            minLength={8}
             maxLength={128}
             required
             aria-describedby={
@@ -53,7 +53,7 @@ export default function AdminRegisterForm() {
           />
         </label>
         <p className="admin-login__hint" id="admin-password-hint">
-          Use at least 4 characters. A longer password is safer.
+          Use at least 8 characters.
         </p>
         {state.error && (
           <p
