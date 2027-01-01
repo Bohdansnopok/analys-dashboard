@@ -79,8 +79,12 @@ export default function SettingsPage() {
       return;
     }
     account.setProfile(result.profile);
-    updateSettings({ ...draft, profileEmail: result.profile.email ?? "", profileName: draft.profileName.trim() || result.profile.username });
-    setSaved(true);
+    const savedSuccessfully = await updateSettings({
+      ...draft,
+      profileEmail: result.profile.email ?? "",
+      profileName: draft.profileName.trim() || result.profile.username,
+    });
+    setSaved(savedSuccessfully);
   }
 
   function toggleNotification(key: ToggleKey) {

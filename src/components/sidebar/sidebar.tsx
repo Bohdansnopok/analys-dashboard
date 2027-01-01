@@ -92,9 +92,9 @@ export default function Sidebar() {
         return;
       }
       accountContext.setProfile(result.profile);
-      updateSettings({ profileName: fullName, profileRole: draftRole.trim() || profileRole, profileEmail: email, profilePhone: draftPhone.trim(), profileAvatarDataUrl: draftAvatar });
+      await updateSettings({ profileName: fullName, profileRole: draftRole.trim() || profileRole, profileEmail: email, profilePhone: draftPhone.trim(), profileAvatarDataUrl: draftAvatar });
     } else {
-      updateSettings({ profileName: fullName, profileRole: draftRole.trim() || profileRole, profileEmail: email || settings.profileEmail, profilePhone: draftPhone.trim(), profileAvatarDataUrl: draftAvatar });
+      await updateSettings({ profileName: fullName, profileRole: draftRole.trim() || profileRole, profileEmail: email || settings.profileEmail, profilePhone: draftPhone.trim(), profileAvatarDataUrl: draftAvatar });
     }
     setProfileEditorOpen(false);
   }

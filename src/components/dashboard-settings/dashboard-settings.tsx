@@ -37,7 +37,7 @@ export const defaultDashboardSettings: DashboardSettings = {
 
 type SettingsContextValue = {
   settings: DashboardSettings;
-  updateSettings: (updates: Partial<DashboardSettings>) => void;
+  updateSettings: (updates: Partial<DashboardSettings>) => Promise<boolean>;
   persistence: "saved" | "saving" | "error";
 };
 
@@ -45,7 +45,7 @@ const DashboardSettingsContext = createContext<SettingsContextValue | null>(null
 export function DashboardSettingsProvider({ children, initialSettings = null }: { children: ReactNode; initialSettings?: unknown }) {
   const [settings, setSettings] = useState(() => ({ ...defaultDashboardSettings, ...(initialSettings && typeof initialSettings === "object" ? initialSettings : {}) } as DashboardSettings));
   const settingsRef = useRef(settings);
-  const saveQueue = useRef<Promise<void>>(Promise.resolve());
+  const saveQueue = useRef<Promise<boolean>>(Promise.resolve(true));
   const [persistence, setPersistence] = useState<"saved" | "saving" | "error">("saved");
 
   useEffect(() => {
@@ -53,11 +53,15 @@ export function DashboardSettingsProvider({ children, initialSettings = null }: 
       .then(async () => {
         const result = await saveWorkspaceSection("settings", settingsRef.current);
         setPersistence(result.success ? "saved" : "error");
+        return result.success;
       })
-      .catch(() => setPersistence("error"));
+      .catch(() => {
+        setPersistence("error");
+        return false;
+      });
   }, []);
 
-  const updateSettings = useCallback((updates: Partial<DashboardSettings>) => {
+  const updateSettings = useCallback((updates: Partial<DashboardSettings>): Promise<boolean> => {
     const next = { ...settingsRef.current, ...updates };
     settingsRef.current = next;
     setSettings(next);
@@ -65,7 +69,12 @@ export function DashboardSettingsProvider({ children, initialSettings = null }: 
     saveQueue.current = saveQueue.current.then(async () => {
       const result = await saveWorkspaceSection("settings", next);
       setPersistence(result.success ? "saved" : "error");
-    }).catch(() => setPersistence("error"));
+      return result.success;
+    }).catch(() => {
+      setPersistence("error");
+      return false;
+    });
+    return saveQueue.current;
   }, []);
 
   const value = useMemo(() => ({ settings, updateSettings, persistence }), [settings, updateSettings, persistence]);
