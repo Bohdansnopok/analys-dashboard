@@ -2,7 +2,28 @@ import type {
   DashboardData,
   ExpenseRecord,
   IncomeRecord,
+  OrderRecord,
+  ProductRecord,
 } from "@/components/dashboard-data/dashboard-data";
+
+export function applyOrderInventoryChange(
+  products: ProductRecord[],
+  order: OrderRecord,
+  direction: 1 | -1,
+): ProductRecord[] {
+  return products.map((product) => {
+    const productItems = order.items?.filter((item) => item.sku === product.sku) ?? [];
+    const quantity = productItems.reduce((total, item) => total + item.quantity, 0);
+    if (!quantity) return product;
+    const revenue = productItems.reduce((total, item) => total + item.quantity * item.unitPrice, 0);
+    return {
+      ...product,
+      stock: product.stock === undefined ? undefined : Math.max(0, product.stock + quantity * direction),
+      units: Math.max(0, product.units - quantity * direction),
+      revenue: Math.max(0, product.revenue - revenue * direction),
+    };
+  });
+}
 
 export function calculateNetIncome(income: number, expenses: number) {
   return income - expenses;

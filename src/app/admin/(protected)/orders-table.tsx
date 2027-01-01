@@ -1,9 +1,10 @@
 "use client";
 
 import { createPortal } from "react-dom";
-import { useDashboardData, type OrderStatus } from "@/components/dashboard-data/dashboard-data";
+import { useDashboardData, type OrderRecord, type OrderStatus } from "@/components/dashboard-data/dashboard-data";
 import { formatCalendarDate, formatCurrency } from "@/lib/format";
 import { useDashboardSettings } from "@/components/dashboard-settings/dashboard-settings";
+import { applyOrderInventoryChange } from "@/lib/dashboard-transactions";
 import { useEffect, useRef, useState, type MouseEvent } from "react";
 
 type OrderMenuPosition = {
@@ -18,7 +19,13 @@ const statusClass: Record<OrderStatus, string> = {
   Pending: "neutral",
 };
 
-export default function AdminOrderTable() {
+export default function AdminOrderTable({
+  onEditOrder,
+  onDeleteOrder,
+}: {
+  onEditOrder?: (order: OrderRecord) => void;
+  onDeleteOrder?: (orderId: string) => void;
+}) {
   const { data, updateData } = useDashboardData();
   const { settings } = useDashboardSettings();
   const orders = data.orders;
@@ -127,7 +134,7 @@ export default function AdminOrderTable() {
     }
 
     const bounds = event.currentTarget.getBoundingClientRect();
-    const menuHeight = 88;
+    const menuHeight = 126;
     const top =
       bounds.bottom + menuHeight + 8 > window.innerHeight
         ? bounds.top - menuHeight - 6
@@ -307,6 +314,18 @@ export default function AdminOrderTable() {
             ref={menuRef}
             style={{ top: openOrderMenu.top, left: openOrderMenu.left }}
           >
+            {onEditOrder && <button
+              className="admin-order-actions-menu__item"
+              type="button"
+              role="menuitem"
+              onClick={() => {
+                const order = orders.find((item) => item.id === openOrderMenu.orderId);
+                if (order) onEditOrder(order);
+                setOpenOrderMenu(null);
+              }}
+            >
+              Edit order
+            </button>}
             <button
               className="admin-order-actions-menu__item"
               type="button"
@@ -324,8 +343,17 @@ export default function AdminOrderTable() {
               type="button"
               role="menuitem"
               onClick={() => {
-                if (window.confirm(`Delete order ${openOrderMenu.orderId}?`)) {
-                  updateData((current) => ({ ...current, orders: current.orders.filter((order) => order.id !== openOrderMenu.orderId) }));
+                if (onDeleteOrder) {
+                  onDeleteOrder(openOrderMenu.orderId);
+                } else {
+                  const order = orders.find((item) => item.id === openOrderMenu.orderId);
+                  if (order && window.confirm(`Delete order ${order.id}?`)) {
+                    updateData((current) => ({
+                      ...current,
+                      products: applyOrderInventoryChange(current.products, order, 1),
+                      orders: current.orders.filter((item) => item.id !== order.id),
+                    }));
+                  }
                 }
                 setOpenOrderMenu(null);
               }}

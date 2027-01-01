@@ -1094,3 +1094,48 @@
   color: var(--danger, #b42318);
   font-size: 0.875rem;
 }
+
+.admin-order-items {
+  display: grid;
+  gap: 10px;
+}
+
+.admin-order-items__controls {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 90px auto;
+  gap: 8px;
+  align-items: center;
+}
+
+.admin-order-items__list {
+  display: grid;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.admin-order-items__list li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 8px 10px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-control);
+}
+
+.admin-order-items__total {
+  margin: 0;
+  color: var(--color-text-secondary);
+}
+
+@media (max-width: 640px) {
+  .admin-order-items__controls {
+    grid-template-columns: minmax(0, 1fr) 76px;
+  }
+
+  .admin-order-items__controls button {
+    grid-column: 1 / -1;
+  }
+}

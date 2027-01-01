@@ -7,9 +7,12 @@ import {
   type IncomeRecord,
   type CustomerRecord,
   type ProductRecord,
+  type OrderLineItem,
+  type OrderRecord,
 } from "@/components/dashboard-data/dashboard-data";
 import { useEffect, useState, type FormEvent } from "react";
 import {
+  applyOrderInventoryChange,
   changeExpenseTotals,
   changeIncomeTotals,
 } from "@/lib/dashboard-transactions";
@@ -75,6 +78,10 @@ export default function AdminPage() {
   const [editingCustomerId, setEditingCustomerId] = useState<string | null>(null);
   const [catalogError, setCatalogError] = useState("");
   const [orderError, setOrderError] = useState("");
+  const [editingOrderId, setEditingOrderId] = useState<string | null>(null);
+  const [orderItems, setOrderItems] = useState<OrderLineItem[]>([]);
+  const [newOrderSku, setNewOrderSku] = useState("");
+  const [newOrderQuantity, setNewOrderQuantity] = useState("1");
   const incomeRecords = [...data.incomeRecords].sort((first, second) => second.date.localeCompare(first.date));
   const expenseRecords = [...data.expenseRecords].sort((first, second) => second.date.localeCompare(first.date));
 
@@ -138,45 +145,122 @@ export default function AdminPage() {
     setCategoryError("");
   }
 
+  function addOrderItem() {
+    const product = data.products.find((item) => item.sku === newOrderSku);
+    const quantity = Number(newOrderQuantity);
+    if (!product || !Number.isInteger(quantity) || quantity < 1) return;
+    const existing = orderItems.find((item) => item.sku === product.sku);
+    const nextQuantity = quantity + (existing?.quantity ?? 0);
+    const previousQuantity = data.orders.find((item) => item.id === editingOrderId)?.items
+      ?.filter((item) => item.sku === product.sku)
+      .reduce((total, item) => total + item.quantity, 0) ?? 0;
+    if (product.stock !== undefined && nextQuantity > product.stock + previousQuantity) {
+      setOrderError(`Only ${product.stock + previousQuantity} ${product.name} unit(s) are available.`);
+      return;
+    }
+    setOrderError("");
+    const line: OrderLineItem = { sku: product.sku, productName: product.name, quantity: nextQuantity, unitPrice: product.price ?? 0 };
+    setOrderItems((current) => existing
+      ? current.map((item) => item.sku === product.sku ? line : item)
+      : [...current, line]);
+  }
+
   function saveOrder(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const form = new FormData(event.currentTarget);
     const customer = String(form.get("customer")).trim();
     const maxOrderNumber = Math.max(0, ...data.orders.map((order) => Number(order.id.replace(/\D/g, "")) || 0));
     const id = String(form.get("orderId")).trim().toUpperCase() || `ORD-${String(maxOrderNumber + 1).padStart(4, "0")}`;
-    if (data.orders.some((order) => order.id.toLowerCase() === id.toLowerCase())) {
+    if (data.orders.some((order) => order.id.toLowerCase() === id.toLowerCase() && order.id !== editingOrderId)) {
       setOrderError("An order with this ID already exists.");
       return;
     }
+    for (const item of orderItems) {
+      const product = data.products.find((candidate) => candidate.sku === item.sku);
+      const previousQuantity = data.orders.find((candidate) => candidate.id === editingOrderId)?.items
+        ?.filter((candidate) => candidate.sku === item.sku)
+        .reduce((total, candidate) => total + candidate.quantity, 0) ?? 0;
+      if (!product || (product.stock !== undefined && item.quantity > product.stock + previousQuantity)) {
+        setOrderError(`${item.productName} does not have enough stock for this order.`);
+        return;
+      }
+    }
     setOrderError("");
     const initials = customer.split(/\s+/).slice(0, 2).map((part) => part[0]?.toUpperCase() ?? "").join("");
-    const order = {
+    const manualAmount = Number(form.get("amount"));
+    const itemTotal = orderItems.reduce((total, item) => total + item.quantity * item.unitPrice, 0);
+    const order: OrderRecord = {
       id,
       initials,
       customer,
       email: String(form.get("email")).trim().toLowerCase(),
       date: String(form.get("date")),
-      amount: Number(form.get("amount")) || 0,
+      amount: orderItems.length ? itemTotal : manualAmount,
       status: String(form.get("status")) as "Pending" | "Processing" | "Completed",
       avatarClass: "lavender",
+      items: orderItems,
       paymentMethod: String(form.get("paymentMethod")),
       channel: String(form.get("channel")),
       details: String(form.get("details") ?? "").trim(),
     };
+    if (!Number.isFinite(order.amount) || order.amount <= 0) {
+      setOrderError("Enter a positive amount or add a product to the order.");
+      return;
+    }
     updateData((current) => {
+      const previousOrder = editingOrderId
+        ? current.orders.find((item) => item.id === editingOrderId)
+        : undefined;
+      const products = previousOrder
+        ? applyOrderInventoryChange(current.products, previousOrder, 1)
+        : current.products;
+      const updatedProducts = applyOrderInventoryChange(products, order, -1);
       const existingCustomer = current.customers.find((item) => item.email.toLowerCase() === order.email.toLowerCase());
       const customerRecord: CustomerRecord = existingCustomer
         ? { ...existingCustomer, name: customer }
         : { id: crypto.randomUUID(), name: customer, email: order.email, phone: "", company: "" };
       return {
         ...current,
+        products: updatedProducts,
         customers: existingCustomer
           ? current.customers.map((item) => item.id === existingCustomer.id ? customerRecord : item)
           : [...current.customers, customerRecord],
-        orders: [order, ...current.orders.filter((item) => item.id !== id)],
+        orders: [order, ...current.orders.filter((item) => item.id !== editingOrderId && item.id !== id)],
       };
     });
     event.currentTarget.reset();
+    setEditingOrderId(null);
+    setOrderItems([]);
+    setNewOrderSku("");
+    setNewOrderQuantity("1");
+  }
+
+  function editOrder(order: OrderRecord) {
+    setEditingOrderId(order.id);
+    setOrderItems(order.items ?? []);
+    setOrderError("");
+    const form = document.getElementById("admin-order-form") as HTMLFormElement | null;
+    if (!form) return;
+    for (const [name, value] of Object.entries({ customer: order.customer, email: order.email, orderId: order.id, date: order.date, amount: String(order.amount), status: order.status, paymentMethod: order.paymentMethod ?? "Card", channel: order.channel ?? "Online store", details: order.details ?? "" })) {
+      const field = form.elements.namedItem(name) as HTMLInputElement | HTMLSelectElement | null;
+      if (field) field.value = value;
+    }
+    document.getElementById("admin-order-create-title")?.scrollIntoView({ behavior: "smooth", block: "center" });
+  }
+
+  function deleteOrder(orderId: string) {
+    const order = data.orders.find((item) => item.id === orderId);
+    if (!order || !window.confirm(`Delete order ${orderId}?`)) return;
+    updateData((current) => ({
+      ...current,
+      products: applyOrderInventoryChange(current.products, order, 1),
+      orders: current.orders.filter((item) => item.id !== orderId),
+    }));
+    if (editingOrderId === orderId) {
+      setEditingOrderId(null);
+      setOrderItems([]);
+      (document.getElementById("admin-order-form") as HTMLFormElement | null)?.reset();
+    }
   }
 
   function resetProductForm() {
@@ -202,6 +286,10 @@ export default function AdminPage() {
       return;
     }
     const previous = data.products.find((item) => item.sku === editingProductSku);
+    if (previous && previous.sku !== sku && data.orders.some((order) => order.items?.some((item) => item.sku === previous.sku))) {
+      setCatalogError("This SKU is linked to order history and cannot be changed.");
+      return;
+    }
     const product: ProductRecord = {
       name, sku, category, price, stock, description: productDescription.trim(),
       units: previous?.units ?? 0, revenue: previous?.revenue ?? 0, change: previous?.change ?? "—",
@@ -224,6 +312,10 @@ export default function AdminPage() {
   }
 
   function removeProduct(sku: string) {
+    if (data.orders.some((order) => order.items?.some((item) => item.sku === sku))) {
+      setCatalogError("This product is linked to order history and cannot be deleted.");
+      return;
+    }
     if (!window.confirm(`Delete product ${sku}?`)) return;
     updateData((current) => ({ ...current, products: current.products.filter((item) => item.sku !== sku) }));
     if (editingProductSku === sku) resetProductForm();
@@ -710,27 +802,40 @@ export default function AdminPage() {
 
       <section className="panel admin-order-create" aria-labelledby="admin-order-create-title">
         <div className="admin-section-heading">
-          <div><h3 id="admin-order-create-title">Add order</h3><p>Enter one order record, customer and payment details.</p></div>
+          <div><h3 id="admin-order-create-title">{editingOrderId ? `Edit order ${editingOrderId}` : "Add order"}</h3><p>Add catalog products to track sales and update stock, or enter a manual order amount.</p></div>
           <span className="admin-required-note">* Required</span>
         </div>
-        <form className="admin-order-form" onSubmit={saveOrder}>
+        <form className="admin-order-form" id="admin-order-form" onSubmit={saveOrder}>
           <label className="admin-order-field"><span>Customer name <b>*</b></span><input className="field" name="customer" placeholder="Full name" required /></label>
           <label className="admin-order-field"><span>Email <b>*</b></span><input className="field" name="email" type="email" placeholder="name@example.com" required /></label>
           <label className="admin-order-field"><span>Order ID</span><input className="field" name="orderId" maxLength={64} placeholder="Generated automatically" /></label>
           <label className="admin-order-field"><span>Order date <b>*</b></span><input className="field" name="date" type="date" required /></label>
-          <label className="admin-order-field"><span>Amount <b>*</b></span><input className="field" name="amount" type="number" min="0.01" step="0.01" placeholder="0.00" required /></label>
+          <label className="admin-order-field"><span>Amount {orderItems.length === 0 && <b>*</b>}</span><input className="field" name="amount" type="number" min="0.01" step="0.01" placeholder={orderItems.length ? "Calculated from products" : "0.00"} disabled={orderItems.length > 0} required={orderItems.length === 0} /></label>
           <label className="admin-order-field"><span>Status <b>*</b></span><select className="field" name="status"><option>Pending</option><option>Processing</option><option>Completed</option></select></label>
           <label className="admin-order-field"><span>Payment method</span><select className="field" name="paymentMethod" defaultValue="Card"><option>Card</option><option>Cash</option><option>Bank transfer</option><option>Other</option></select></label>
           <label className="admin-order-field"><span>Sales channel</span><select className="field" name="channel" defaultValue="Online store"><option>Online store</option><option>Marketplace</option><option>Retail / in person</option></select></label>
+          <div className="admin-order-field admin-order-field--wide admin-order-items">
+            <span>Products in this order</span>
+            {orderItems.length > 0 && <ul className="admin-order-items__list">{orderItems.map((item) => <li key={item.sku}><span>{item.productName} · {item.quantity} × {currency(item.unitPrice)}</span><button className="button admin-data-row-action" type="button" onClick={() => setOrderItems((current) => current.filter((entry) => entry.sku !== item.sku))}>Remove</button></li>)}</ul>}
+            <div className="admin-order-items__controls">
+              <select className="field" aria-label="Product to add" value={newOrderSku} onChange={(event) => setNewOrderSku(event.target.value)}>
+                <option value="">Choose a product</option>
+                {data.products.map((product) => <option value={product.sku} key={product.sku}>{product.name} · {product.sku} · {product.stock ?? "untracked"} in stock</option>)}
+              </select>
+              <input className="field" type="number" min="1" step="1" aria-label="Product quantity" value={newOrderQuantity} onChange={(event) => setNewOrderQuantity(event.target.value)} />
+              <button className="button" type="button" onClick={addOrderItem} disabled={!newOrderSku}>Add item</button>
+            </div>
+            {orderItems.length > 0 && <p className="admin-order-items__total">Order total: <strong>{currency(orderItems.reduce((total, item) => total + item.quantity * item.unitPrice, 0))}</strong> · Amount is calculated from products</p>}
+          </div>
           <label className="admin-order-field admin-order-field--wide"><span>Order details</span><textarea className="field admin-order-notes" name="details" rows={2} placeholder="Items, delivery details or notes" /></label>
           {orderError && <p className="admin-form-error" role="alert">{orderError}</p>}
-          <div className="admin-order-form__actions"><button className="button" type="reset" onClick={() => setOrderError("")}>Clear form</button><button className="button is-primary" type="submit">Add order</button></div>
+          <div className="admin-order-form__actions">{editingOrderId && <button className="button" type="button" onClick={() => { setEditingOrderId(null); setOrderItems([]); setOrderError(""); (document.getElementById("admin-order-form") as HTMLFormElement | null)?.reset(); }}>Cancel edit</button>}<button className="button" type="reset" onClick={() => { setOrderError(""); setEditingOrderId(null); setOrderItems([]); }}>Clear form</button><button className="button is-primary" type="submit">{editingOrderId ? "Save order" : "Add order"}</button></div>
         </form>
       </section>
 
       <section className="panel admin-order-list" aria-labelledby="admin-order-list-title">
         <div className="admin-section-heading admin-order-list__heading"><div><h3 id="admin-order-list-title">Order records</h3><p>Each row is one customer order.</p></div><span className="admin-order-count">{data.orders.length} orders</span></div>
-        <AdminOrderTable />
+        <AdminOrderTable onEditOrder={editOrder} onDeleteOrder={deleteOrder} />
       </section>
 
       {selectedIncome && (

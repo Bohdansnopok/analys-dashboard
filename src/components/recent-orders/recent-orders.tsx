@@ -18,6 +18,7 @@ type Order = {
   amount: string;
   status: OrderStatus;
   avatarClass: string;
+  items?: Array<{ productName: string; quantity: number }>;
 };
 
 type OrderMenuPosition = {
@@ -38,7 +39,7 @@ export default function RecentOrders() {
   const orders: Order[] = data.orders.slice(0, 4).map((order) => ({
     id: order.id, initials: order.initials, customer: order.customer,
     date: formatCalendarDate(order.date),
-    amount: formatCurrency(order.amount, { currency: settings.currency }), status: order.status, avatarClass: order.avatarClass,
+    amount: formatCurrency(order.amount, { currency: settings.currency }), status: order.status, avatarClass: order.avatarClass, items: order.items,
   }));
   const [openOrderMenu, setOpenOrderMenu] = useState<OrderMenuPosition | null>(
     null,
@@ -260,6 +261,7 @@ export default function RecentOrders() {
                 <dt>Status</dt>
                 <dd>{selectedOrder.status}</dd>
               </div>
+              {selectedOrder.items?.length ? <div><dt>Items</dt><dd>{selectedOrder.items.map((item) => `${item.quantity} × ${item.productName}`).join(", ")}</dd></div> : null}
             </dl>
             <button
               className="button"

@@ -49,6 +49,12 @@ export type AdminNote = {
   createdAt: number;
   createdBy: string;
 };
+export type OrderLineItem = {
+  sku: string;
+  productName: string;
+  quantity: number;
+  unitPrice: number;
+};
 export type OrderRecord = {
   id: string;
   initials: string;
@@ -58,6 +64,10 @@ export type OrderRecord = {
   amount: number;
   status: OrderStatus;
   avatarClass: string;
+  items?: OrderLineItem[];
+  paymentMethod?: string;
+  channel?: string;
+  details?: string;
 };
 
 export type DashboardData = {
