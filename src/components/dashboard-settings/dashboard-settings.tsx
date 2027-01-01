@@ -1,6 +1,7 @@
 "use client";
 
-import { createContext, useContext, useEffect, useState, type ReactNode } from "react";
+import { createContext, startTransition, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { saveWorkspaceSection } from "@/app/admin/actions";
 
 export type DashboardSettings = {
   profileName: string;
@@ -33,35 +34,52 @@ export const defaultDashboardSettings: DashboardSettings = {
 type SettingsContextValue = {
   settings: DashboardSettings;
   updateSettings: (updates: Partial<DashboardSettings>) => void;
+  persistence: "saved" | "saving" | "error";
 };
 
 const DashboardSettingsContext = createContext<SettingsContextValue | null>(null);
 const storageKey = "metricflow-dashboard-settings";
 
-export function DashboardSettingsProvider({ children }: { children: ReactNode }) {
-  const [settings, setSettings] = useState(defaultDashboardSettings);
+export function DashboardSettingsProvider({ children, initialSettings = null }: { children: ReactNode; initialSettings?: unknown }) {
+  const [settings, setSettings] = useState(() => ({ ...defaultDashboardSettings, ...(initialSettings && typeof initialSettings === "object" ? initialSettings : {}) } as DashboardSettings));
+  const settingsRef = useRef(settings);
+  const saveQueue = useRef<Promise<void>>(Promise.resolve());
+  const [persistence, setPersistence] = useState<"saved" | "saving" | "error">("saved");
 
   useEffect(() => {
+    if (initialSettings) return;
     try {
       const stored = window.localStorage.getItem(storageKey);
       if (stored) {
-        setSettings({ ...defaultDashboardSettings, ...JSON.parse(stored) });
+        const next = { ...defaultDashboardSettings, ...JSON.parse(stored) };
+        settingsRef.current = next;
+        startTransition(() => setSettings(next));
+        saveQueue.current = saveQueue.current.then(async () => {
+          const result = await saveWorkspaceSection("settings", next);
+          setPersistence(result.success ? "saved" : "error");
+          if (result.success) window.localStorage.removeItem(storageKey);
+        }).catch(() => setPersistence("error"));
       }
     } catch {
-      // Ignore unavailable or malformed local storage and keep the defaults.
+      // Keep server-provided settings if legacy browser data is unavailable.
     }
+  }, [initialSettings]);
+
+  const updateSettings = useCallback((updates: Partial<DashboardSettings>) => {
+    const next = { ...settingsRef.current, ...updates };
+    settingsRef.current = next;
+    setSettings(next);
+    setPersistence("saving");
+    saveQueue.current = saveQueue.current.then(async () => {
+      const result = await saveWorkspaceSection("settings", next);
+      setPersistence(result.success ? "saved" : "error");
+    }).catch(() => setPersistence("error"));
   }, []);
 
-  function updateSettings(updates: Partial<DashboardSettings>) {
-    setSettings((current) => {
-      const next = { ...current, ...updates };
-      window.localStorage.setItem(storageKey, JSON.stringify(next));
-      return next;
-    });
-  }
+  const value = useMemo(() => ({ settings, updateSettings, persistence }), [settings, updateSettings, persistence]);
 
   return (
-    <DashboardSettingsContext.Provider value={{ settings, updateSettings }}>
+    <DashboardSettingsContext.Provider value={value}>
       {children}
     </DashboardSettingsContext.Provider>
   );

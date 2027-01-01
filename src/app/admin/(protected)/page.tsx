@@ -2,109 +2,46 @@
 
 import {
   useDashboardData,
-  type DashboardData,
-  type ExpenseRecord,
   type ExpenseCategoryRecord,
+  type ExpenseRecord,
   type IncomeRecord,
-  type ReportPeriod,
 } from "@/components/dashboard-data/dashboard-data";
 import { useEffect, useState, type FormEvent } from "react";
+import {
+  changeExpenseTotals,
+  changeIncomeTotals,
+} from "@/lib/dashboard-transactions";
+import { formatCalendarDate, formatCurrency, formatDate } from "@/lib/format";
 import AdminOrderTable from "./orders-table";
 import "../admin.css";
 
-const currency = (value: number) =>
-  new Intl.NumberFormat("en-US", {
-    style: "currency",
-    currency: "USD",
-    maximumFractionDigits: 2,
-  }).format(value);
-
-function changeIncomeTotals(current: DashboardData, record: IncomeRecord, direction: 1 | -1): DashboardData {
-  const delta = record.amount * direction;
-  const periodMetrics = { ...current.periodMetrics };
-  for (const period of record.periods) {
-    periodMetrics[period] = {
-      ...periodMetrics[period],
-      revenue: Math.max(0, periodMetrics[period].revenue + delta),
-    };
-  }
-
-  let revenueSources = current.revenueSources;
-  if (record.inLast30Days) {
-    const source = revenueSources.find((item) => item.name === record.category);
-    if (source) {
-      revenueSources = revenueSources.map((item) => item.id === source.id
-        ? { ...item, amount: Math.max(0, item.amount + delta) }
-        : item);
-    } else if (direction > 0) {
-      revenueSources = [...revenueSources, { id: `income-${record.id}`, name: record.category, amount: record.amount }];
-    }
-  }
-
-  const point = current.revenuePoints.find((item) => item.date === record.date);
-  const nextPointAmount = (point?.revenue ?? 0) + delta;
-  const revenuePoints = point
-    ? current.revenuePoints.map((item) => item.date === record.date ? { ...item, revenue: nextPointAmount } : item).filter((item) => item.revenue > 0)
-    : direction > 0
-      ? [...current.revenuePoints, { id: `revenue-${record.date}`, date: record.date, revenue: record.amount }].sort((a, b) => a.date.localeCompare(b.date))
-      : current.revenuePoints;
-
-  return {
-    ...current,
-    financial: record.inLast30Days
-      ? { ...current.financial, income: Math.max(0, current.financial.income + delta) }
-      : current.financial,
-    periodMetrics,
-    revenueSources,
-    revenuePoints,
-  };
-}
-
-function changeExpenseTotals(current: DashboardData, record: ExpenseRecord, direction: 1 | -1): DashboardData {
-  if (!record.inLast30Days) return current;
-  const delta = record.amount * direction;
-  const category = current.expenses.find((item) => item.name === record.category);
-  const expenses = category
-    ? current.expenses.map((item) => item.id === category.id
-      ? { ...item, amount: Math.max(0, item.amount + delta) }
-      : item)
-    : direction > 0
-      ? [...current.expenses, { id: `expense-${record.id}`, name: record.category, amount: record.amount }]
-      : current.expenses;
-  return {
-    ...current,
-    financial: { ...current.financial, expenses: Math.max(0, current.financial.expenses + delta) },
-    expenses,
-  };
-}
-
-function periodsForIncomeDate(dateValue: string): { periods: ReportPeriod[]; inLast30Days: boolean } {
-  const transactionDate = new Date(`${dateValue}T12:00:00`);
-  const today = new Date();
-  const startOfToday = new Date(today.getFullYear(), today.getMonth(), today.getDate());
-  const startOfTransaction = new Date(transactionDate.getFullYear(), transactionDate.getMonth(), transactionDate.getDate());
-  const daysAgo = Math.floor((startOfToday.getTime() - startOfTransaction.getTime()) / 86_400_000);
-  const periods: ReportPeriod[] = [];
-  if (daysAgo >= 0 && daysAgo < 7) periods.push("Last 7 days");
-  if (daysAgo >= 0 && daysAgo < 30) periods.push("Last 30 days");
-  if (daysAgo >= 0 && daysAgo < 90) periods.push("Last 90 days");
-  if (transactionDate.getFullYear() === today.getFullYear()) periods.push("This year");
-  return { periods, inLast30Days: daysAgo >= 0 && daysAgo < 30 };
-}
-
 export default function AdminPage() {
-  const { data, updateData } = useDashboardData();
+  const { data, updateData, persistence } = useDashboardData();
   const income = data.financial.income;
   const expenses = data.financial.expenses;
   const net = data.financial.netIncome;
   const customers = Array.from(
-    new Map(data.orders.map((order) => [order.email, order])).values(),
-  );
+    data.orders.reduce((summary, order) => {
+      const customer = summary.get(order.email) ?? {
+        email: order.email,
+        name: order.customer,
+        orderCount: 0,
+        totalSpent: 0,
+      };
+      customer.orderCount += 1;
+      customer.totalSpent += order.amount;
+      summary.set(order.email, customer);
+      return summary;
+    }, new Map<string, { email: string; name: string; orderCount: number; totalSpent: number }>()),
+  ).map(([, customer]) => customer);
   const [editingIncomeId, setEditingIncomeId] = useState<string | null>(null);
   const [editingExpenseId, setEditingExpenseId] = useState<string | null>(null);
   const [selectedIncome, setSelectedIncome] = useState<IncomeRecord | null>(null);
   const [selectedExpense, setSelectedExpense] = useState<ExpenseRecord | null>(null);
   const [selectedExpenseCategory, setSelectedExpenseCategory] = useState<ExpenseCategoryRecord | null>(null);
+  const [categoryEditor, setCategoryEditor] = useState<"income" | "expense" | null>(null);
+  const [newCategoryName, setNewCategoryName] = useState("");
+  const [categoryError, setCategoryError] = useState("");
   const [incomeDate, setIncomeDate] = useState("");
   const [incomeCategory, setIncomeCategory] = useState(data.revenueSources[0]?.name ?? "Other income");
   const [incomeAmount, setIncomeAmount] = useState("");
@@ -121,17 +58,64 @@ export default function AdminPage() {
   const expenseRecords = [...data.expenseRecords].sort((first, second) => second.date.localeCompare(first.date));
 
   useEffect(() => {
-    if (!selectedIncome && !selectedExpense && !selectedExpenseCategory) return;
+    if (!selectedIncome && !selectedExpense && !selectedExpenseCategory && !categoryEditor) return;
     function handleEscape(event: KeyboardEvent) {
       if (event.key === "Escape") {
         setSelectedIncome(null);
         setSelectedExpense(null);
         setSelectedExpenseCategory(null);
+        setCategoryEditor(null);
       }
     }
     document.addEventListener("keydown", handleEscape);
     return () => document.removeEventListener("keydown", handleEscape);
-  }, [selectedIncome, selectedExpense, selectedExpenseCategory]);
+  }, [selectedIncome, selectedExpense, selectedExpenseCategory, categoryEditor]);
+
+  function openCategoryEditor(kind: "income" | "expense") {
+    setCategoryEditor(kind);
+    setNewCategoryName("");
+    setCategoryError("");
+  }
+
+  function saveCategory(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!categoryEditor) return;
+
+    const name = newCategoryName.trim();
+    const categories = categoryEditor === "income" ? data.revenueSources : data.expenses;
+    if (!name) {
+      setCategoryError("Enter a category name.");
+      return;
+    }
+    if (categories.some((category) => category.name.toLowerCase() === name.toLowerCase())) {
+      setCategoryError("A category with this name already exists.");
+      return;
+    }
+
+    if (categoryEditor === "income") {
+      updateData((current) => ({
+        ...current,
+        revenueSources: [
+          ...current.revenueSources,
+          { id: `source-${crypto.randomUUID()}`, name, amount: 0 },
+        ],
+      }));
+      setIncomeCategory(name);
+    } else {
+      updateData((current) => ({
+        ...current,
+        expenses: [
+          ...current.expenses,
+          { id: `expense-${crypto.randomUUID()}`, name, amount: 0 },
+        ],
+      }));
+      setExpenseCategory(name);
+    }
+
+    setCategoryEditor(null);
+    setNewCategoryName("");
+    setCategoryError("");
+  }
 
   function saveOrder(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -171,7 +155,6 @@ export default function AdminPage() {
     event.preventDefault();
     const amount = Number(incomeAmount);
     if (!incomeDate || !Number.isFinite(amount) || amount <= 0) return;
-    const scope = periodsForIncomeDate(incomeDate);
     const nextRecord: IncomeRecord = {
       id: editingIncomeId ?? crypto.randomUUID(),
       date: incomeDate,
@@ -180,8 +163,6 @@ export default function AdminPage() {
       paymentMethod: incomePaymentMethod,
       payee: incomePayee.trim(),
       details: incomeDetails.trim(),
-      periods: scope.periods,
-      inLast30Days: scope.inLast30Days,
     };
     updateData((current) => {
       const previous = editingIncomeId
@@ -244,8 +225,6 @@ export default function AdminPage() {
       paymentMethod: expensePaymentMethod,
       payee: expensePayee.trim(),
       details: expenseDetails.trim(),
-      periods: periodsForIncomeDate(expenseDate).periods,
-      inLast30Days: periodsForIncomeDate(expenseDate).inLast30Days,
     };
     updateData((current) => {
       const previous = editingExpenseId
@@ -312,23 +291,25 @@ export default function AdminPage() {
             <p>Add individual business records. Dashboard totals are shown as an overview.</p>
           </div>
         </div>
-        <span className="badge is-neutral">Saved in this browser</span>
+        <span className={`badge ${persistence === "error" ? "is-warning" : "is-neutral"}`} role="status">
+          {persistence === "saving" ? "Saving…" : persistence === "error" ? "Could not save changes" : "Saved to workspace"}
+        </span>
       </header>
 
       <section className="admin-workspace__summary" aria-label="Current overview">
         <article className="metric-card admin-workspace__metric">
           <span className="metric-label">Income overview</span>
-          <strong className="metric-value">{currency(income)}</strong>
+          <strong className="metric-value">{formatCurrency(income)}</strong>
           <span className="admin-workspace__metric-note">Calculated dashboard figure</span>
         </article>
         <article className="metric-card admin-workspace__metric">
           <span className="metric-label">Expense overview</span>
-          <strong className="metric-value">{currency(expenses)}</strong>
+          <strong className="metric-value">{formatCurrency(expenses)}</strong>
           <span className="admin-workspace__metric-note">Across {data.expenses.length} categories</span>
         </article>
         <article className="metric-card admin-workspace__metric">
           <span className="metric-label">Net overview</span>
-          <strong className="metric-value">{currency(net)}</strong>
+          <strong className="metric-value">{formatCurrency(net)}</strong>
           <span className="admin-workspace__metric-note">Income minus expenses</span>
         </article>
         <article className="metric-card admin-workspace__metric">
@@ -349,10 +330,13 @@ export default function AdminPage() {
         <form className="admin-record-form" onSubmit={saveIncome}>
           <label className="admin-order-field">
             <span>Category <b>*</b></span>
-            <select className="field" value={incomeCategory} onChange={(event) => setIncomeCategory(event.target.value)}>
-              {data.revenueSources.map((source) => <option key={source.id} value={source.name}>{source.name}</option>)}
-              <option value="Other income">Other income</option>
-            </select>
+            <span className="admin-category-control">
+              <select className="field" value={incomeCategory} onChange={(event) => setIncomeCategory(event.target.value)}>
+                {data.revenueSources.map((source) => <option key={source.id} value={source.name}>{source.name}</option>)}
+                {!data.revenueSources.some((source) => source.name === "Other income") && <option value="Other income">Other income</option>}
+              </select>
+              <button className="admin-category-add" type="button" aria-label="Add income category" title="Add income category" onClick={() => openCategoryEditor("income")}>+</button>
+            </span>
           </label>
           <label className="admin-order-field">
             <span>Amount <b>*</b></span>
@@ -395,10 +379,13 @@ export default function AdminPage() {
         <form className="admin-record-form" onSubmit={saveExpense}>
           <label className="admin-order-field">
             <span>Category <b>*</b></span>
-            <select className="field" value={expenseCategory} onChange={(event) => setExpenseCategory(event.target.value)}>
-              {data.expenses.map((item) => <option key={item.id} value={item.name}>{item.name}</option>)}
-              <option value="Other expense">Other expense</option>
-            </select>
+            <span className="admin-category-control">
+              <select className="field" value={expenseCategory} onChange={(event) => setExpenseCategory(event.target.value)}>
+                {data.expenses.map((item) => <option key={item.id} value={item.name}>{item.name}</option>)}
+                {!data.expenses.some((item) => item.name === "Other expense") && <option value="Other expense">Other expense</option>}
+              </select>
+              <button className="admin-category-add" type="button" aria-label="Add expense category" title="Add expense category" onClick={() => openCategoryEditor("expense")}>+</button>
+            </span>
           </label>
           <label className="admin-order-field">
             <span>Amount <b>*</b></span>
@@ -444,11 +431,11 @@ export default function AdminPage() {
               <tbody>
                 {incomeRecords.map((record) => (
                   <tr key={record.id}>
-                    <td data-label="Date">{new Intl.DateTimeFormat("en-US", { month: "short", day: "numeric", year: "numeric", timeZone: "UTC" }).format(new Date(`${record.date}T00:00:00Z`))}</td>
+                    <td data-label="Date">{formatCalendarDate(record.date)}</td>
                     <td data-label="Category"><button className="admin-income-record-trigger" type="button" onClick={() => setSelectedIncome(record)}>{record.category}</button></td>
                     <td data-label="Details">{[record.payee, record.details].filter(Boolean).join(" · ") || "—"}</td>
                     <td data-label="Method">{record.paymentMethod}</td>
-                    <td className="numeric" data-label="Amount">{currency(record.amount)}</td>
+                    <td className="numeric" data-label="Amount">{formatCurrency(record.amount)}</td>
                     <td data-label="Action"><div className="admin-record-actions"><button className="button admin-data-row-action" type="button" onClick={() => editIncome(record)}>Edit</button><button className="button admin-data-row-action" type="button" onClick={() => removeIncome(record.id)}>Delete</button></div></td>
                   </tr>
                 ))}
@@ -471,11 +458,11 @@ export default function AdminPage() {
               <tbody>
                 {expenseRecords.map((record) => (
                   <tr key={record.id}>
-                    <td data-label="Date">{new Intl.DateTimeFormat("en-US", { month: "short", day: "numeric", year: "numeric", timeZone: "UTC" }).format(new Date(`${record.date}T00:00:00Z`))}</td>
+                    <td data-label="Date">{formatCalendarDate(record.date)}</td>
                     <td data-label="Category"><button className="admin-income-record-trigger" type="button" onClick={() => setSelectedExpense(record)}>{record.category}</button></td>
                     <td data-label="Details">{[record.payee, record.details].filter(Boolean).join(" · ") || "—"}</td>
                     <td data-label="Method">{record.paymentMethod}</td>
-                    <td className="numeric" data-label="Amount">{currency(record.amount)}</td>
+                    <td className="numeric" data-label="Amount">{formatCurrency(record.amount)}</td>
                     <td data-label="Action"><div className="admin-record-actions"><button className="button admin-data-row-action" type="button" onClick={() => editExpense(record)}>Edit</button><button className="button admin-data-row-action" type="button" onClick={() => removeExpense(record.id)}>Delete</button></div></td>
                   </tr>
                 ))}
@@ -492,7 +479,7 @@ export default function AdminPage() {
           <div className="admin-data-list">
             {data.expenses.map((item) => (
               <div className="admin-data-list__row" key={item.id}>
-                <button className="admin-income-record-trigger" type="button" onClick={() => setSelectedExpenseCategory(item)}>{item.name}</button><strong>{currency(item.amount)}</strong>
+                <button className="admin-income-record-trigger" type="button" onClick={() => setSelectedExpenseCategory(item)}>{item.name}</button><strong>{formatCurrency(item.amount)}</strong>
               </div>
             ))}
           </div>
@@ -505,7 +492,7 @@ export default function AdminPage() {
           <div className="admin-data-list">
             {data.revenueSources.map((item) => (
               <div className="admin-data-list__row" key={item.id}>
-                <span>{item.name}</span><strong>{currency(item.amount)}</strong>
+                <span>{item.name}</span><strong>{formatCurrency(item.amount)}</strong>
               </div>
             ))}
           </div>
@@ -531,7 +518,7 @@ export default function AdminPage() {
             <thead><tr><th>Product</th><th>Category</th><th>SKU</th><th>Units sold</th><th>Revenue</th><th>Change</th></tr></thead>
             <tbody>{data.products.map((product) => (
               <tr key={product.sku}>
-                <td data-label="Product"><strong>{product.name}</strong></td><td data-label="Category">{product.category}</td><td data-label="SKU">{product.sku}</td><td data-label="Units sold">{product.units}</td><td data-label="Revenue">{currency(product.revenue)}</td><td data-label="Change">{product.change}</td>
+                <td data-label="Product"><strong>{product.name}</strong></td><td data-label="Category">{product.category}</td><td data-label="SKU">{product.sku}</td><td data-label="Units sold">{product.units}</td><td data-label="Revenue">{formatCurrency(product.revenue)}</td><td data-label="Change">{product.change}</td>
               </tr>
             ))}</tbody>
           </table>
@@ -553,7 +540,7 @@ export default function AdminPage() {
           <table className="data-table admin-data-table admin-customer-table">
             <thead><tr><th>Customer</th><th>Email</th><th>Orders</th><th>Lifetime value</th></tr></thead>
             <tbody>{customers.map((customer) => (
-              <tr key={customer.email}><td data-label="Customer"><strong>{customer.customer}</strong></td><td data-label="Email">{customer.email}</td><td data-label="Orders">{data.orders.filter((order) => order.email === customer.email).length}</td><td className="numeric" data-label="Lifetime value">{currency(data.orders.filter((order) => order.email === customer.email).reduce((sum, order) => sum + order.amount, 0))}</td></tr>
+              <tr key={customer.email}><td data-label="Customer"><strong>{customer.name}</strong></td><td data-label="Email">{customer.email}</td><td data-label="Orders">{customer.orderCount}</td><td className="numeric" data-label="Lifetime value">{formatCurrency(customer.totalSpent)}</td></tr>
             ))}</tbody>
           </table>
         </div>
@@ -573,7 +560,7 @@ export default function AdminPage() {
           </article>
           <article className="panel admin-notes__list">
             <div className="admin-data-card__heading"><div><h4>Recent notes</h4><p>Notes attached to saved records.</p></div><span className="admin-order-count">{data.notes.length} notes</span></div>
-            {data.notes.map((note) => <div className="admin-note" key={note.id}><div className="admin-note__meta"><span className="badge is-neutral">{note.recordType} · {note.relatedRecord}</span><span>{new Intl.DateTimeFormat("en-US", { dateStyle: "medium" }).format(note.createdAt)}</span></div><p>{note.body}</p><span className="admin-note__author">Added by @{note.createdBy}</span><button className="button admin-data-row-action" type="button" onClick={() => updateData((current) => ({ ...current, notes: current.notes.filter((item) => item.id !== note.id) }))}>Remove</button></div>)}
+            {data.notes.map((note) => <div className="admin-note" key={note.id}><div className="admin-note__meta"><span className="badge is-neutral">{note.recordType} · {note.relatedRecord}</span><span>{formatDate(note.createdAt, { dateStyle: "medium" })}</span></div><p>{note.body}</p><span className="admin-note__author">Added by @{note.createdBy}</span><button className="button admin-data-row-action" type="button" onClick={() => updateData((current) => ({ ...current, notes: current.notes.filter((item) => item.id !== note.id) }))}>Remove</button></div>)}
           </article>
         </div>
       </section>
@@ -609,8 +596,8 @@ export default function AdminPage() {
             <header className="admin-record-modal__heading"><div><span className="badge is-success">Income</span><h2 id="income-details-title">Income details</h2></div><button className="icon-button" type="button" aria-label="Close" onClick={() => setSelectedIncome(null)}>×</button></header>
             <dl className="admin-record-modal__details">
               <div><dt>Category</dt><dd>{selectedIncome.category}</dd></div>
-              <div><dt>Amount</dt><dd>{currency(selectedIncome.amount)}</dd></div>
-              <div><dt>Date</dt><dd>{new Intl.DateTimeFormat("en-US", { dateStyle: "long", timeZone: "UTC" }).format(new Date(`${selectedIncome.date}T00:00:00Z`))}</dd></div>
+              <div><dt>Amount</dt><dd>{formatCurrency(selectedIncome.amount)}</dd></div>
+              <div><dt>Date</dt><dd>{formatDate(new Date(`${selectedIncome.date}T00:00:00Z`), { dateStyle: "long", timeZone: "UTC" })}</dd></div>
               <div><dt>Payment method</dt><dd>{selectedIncome.paymentMethod || "—"}</dd></div>
               <div><dt>Customer or payer</dt><dd>{selectedIncome.payee || "—"}</dd></div>
               <div className="admin-record-modal__details-wide"><dt>Description</dt><dd>{selectedIncome.details || "No description provided."}</dd></div>
@@ -625,7 +612,7 @@ export default function AdminPage() {
           <button className="admin-record-modal-backdrop" type="button" aria-label="Close expense category details" onClick={() => setSelectedExpenseCategory(null)} />
           <section className="panel admin-record-modal" role="dialog" aria-modal="true" aria-labelledby="expense-details-title">
             <header className="admin-record-modal__heading"><div><span className="badge is-warning">Expense overview</span><h2 id="expense-details-title">{selectedExpenseCategory.name}</h2></div><button className="icon-button" type="button" aria-label="Close" onClick={() => setSelectedExpenseCategory(null)}>×</button></header>
-            <dl className="admin-record-modal__details"><div><dt>Category</dt><dd>{selectedExpenseCategory.name}</dd></div><div><dt>Current category total</dt><dd>{currency(selectedExpenseCategory.amount)}</dd></div></dl>
+            <dl className="admin-record-modal__details"><div><dt>Category</dt><dd>{selectedExpenseCategory.name}</dd></div><div><dt>Current category total</dt><dd>{formatCurrency(selectedExpenseCategory.amount)}</dd></div></dl>
             <p className="admin-record-modal__note">
               {expenseRecords.filter((record) => record.category === selectedExpenseCategory.name).length} individual expense record(s) in this category.
             </p>
@@ -641,13 +628,72 @@ export default function AdminPage() {
             <header className="admin-record-modal__heading"><div><span className="badge is-warning">Expense</span><h2 id="expense-record-details-title">Expense details</h2></div><button className="icon-button" type="button" aria-label="Close" onClick={() => setSelectedExpense(null)}>×</button></header>
             <dl className="admin-record-modal__details">
               <div><dt>Category</dt><dd>{selectedExpense.category}</dd></div>
-              <div><dt>Amount</dt><dd>{currency(selectedExpense.amount)}</dd></div>
-              <div><dt>Date</dt><dd>{new Intl.DateTimeFormat("en-US", { dateStyle: "long", timeZone: "UTC" }).format(new Date(`${selectedExpense.date}T00:00:00Z`))}</dd></div>
+              <div><dt>Amount</dt><dd>{formatCurrency(selectedExpense.amount)}</dd></div>
+              <div><dt>Date</dt><dd>{formatDate(new Date(`${selectedExpense.date}T00:00:00Z`), { dateStyle: "long", timeZone: "UTC" })}</dd></div>
               <div><dt>Payment method</dt><dd>{selectedExpense.paymentMethod || "—"}</dd></div>
               <div><dt>Vendor or recipient</dt><dd>{selectedExpense.payee || "—"}</dd></div>
               <div className="admin-record-modal__details-wide"><dt>Description</dt><dd>{selectedExpense.details || "No description provided."}</dd></div>
             </dl>
             <footer className="admin-record-modal__actions"><button className="button" type="button" onClick={() => setSelectedExpense(null)}>Close</button><button className="button" type="button" onClick={() => removeExpense(selectedExpense.id)}>Delete expense</button><button className="button is-primary" type="button" onClick={() => editExpense(selectedExpense)}>Edit expense</button></footer>
+          </section>
+        </div>
+      )}
+
+      {categoryEditor && (
+        <div className="admin-record-modal-layer">
+          <button
+            className="admin-record-modal-backdrop"
+            type="button"
+            aria-label="Close category dialog"
+            onClick={() => setCategoryEditor(null)}
+          />
+          <section
+            className="panel admin-record-modal admin-category-modal"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="admin-category-title"
+          >
+            <header className="admin-record-modal__heading">
+              <div>
+                <span className="badge is-neutral">New category</span>
+                <h2 id="admin-category-title">
+                  Add {categoryEditor === "income" ? "income" : "expense"} category
+                </h2>
+              </div>
+              <button
+                className="icon-button"
+                type="button"
+                aria-label="Close"
+                onClick={() => setCategoryEditor(null)}
+              >
+                ×
+              </button>
+            </header>
+            <form className="admin-category-form" onSubmit={saveCategory}>
+              <label className="admin-order-field" htmlFor="admin-new-category">
+                <span>Category name <b>*</b></span>
+                <input
+                  autoFocus
+                  className="field"
+                  id="admin-new-category"
+                  maxLength={40}
+                  placeholder="For example, subscriptions"
+                  required
+                  value={newCategoryName}
+                  onChange={(event) => {
+                    setNewCategoryName(event.target.value);
+                    setCategoryError("");
+                  }}
+                />
+              </label>
+              {categoryError && <p className="admin-category-error" role="alert">{categoryError}</p>}
+              <footer className="admin-record-modal__actions">
+                <button className="button" type="button" onClick={() => setCategoryEditor(null)}>
+                  Cancel
+                </button>
+                <button className="button is-primary" type="submit">Add category</button>
+              </footer>
+            </form>
           </section>
         </div>
       )}

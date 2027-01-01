@@ -35,7 +35,7 @@ function SettingSwitch({
 }
 
 export default function SettingsPage() {
-  const { settings, updateSettings } = useDashboardSettings();
+  const { settings, updateSettings, persistence } = useDashboardSettings();
   const account = useAccountProfile();
   const [accountUsername, setAccountUsername] = useState(account.profile.username);
   const [accountEmail, setAccountEmail] = useState(account.profile.email ?? "");
@@ -222,7 +222,7 @@ export default function SettingsPage() {
 
       <div className="settings__actions">
         {accountError && <span className="settings__error" role="alert">{accountError}</span>}
-        {saved && <span className="settings__saved" role="status">Settings saved</span>}
+        {(saved || persistence === "saving" || persistence === "error") && <span className={persistence === "error" ? "settings__error" : "settings__saved"} role="status">{persistence === "saving" ? "Saving settings…" : persistence === "error" ? "Could not save settings. Try again." : "Settings saved"}</span>}
         <button className="button" type="button" onClick={() => { setDraft(settings); setAccountUsername(account.profile.username); setAccountEmail(account.profile.email ?? ""); setAccountError(""); setSaved(false); }}>Discard changes</button>
         <button className="button is-primary" type="button" onClick={() => void saveSettings()}>Save changes</button>
       </div>

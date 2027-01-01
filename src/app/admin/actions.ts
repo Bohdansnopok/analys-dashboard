@@ -16,7 +16,7 @@ import {
   getAdminSessionUser,
   type AdminProfile,
 } from "@/lib/admin-auth";
-import { updateAdminAccountProfile } from "@/lib/admin-db";
+import { updateAdminAccountProfile, writeWorkspaceSection } from "@/lib/admin-db";
 
 export type AdminAuthState = {
   error?: string;
@@ -170,6 +170,24 @@ export async function changeAccountPassword(input: {
   if (result === "account-not-found") {
     return { error: "Your account was not found. Please sign in again." };
   }
+  return { success: true };
+}
+
+export async function saveWorkspaceSection(
+  section: "dashboard" | "settings",
+  value: unknown,
+): Promise<{ success: boolean; error?: string }> {
+  if (!isAdminAuthConfigured()) return { success: false, error: "Workspace storage is not configured." };
+  const profile = await getAdminSessionUser();
+  if (!profile) return { success: false, error: "Your session expired. Sign in again to save changes." };
+  let serialized: string;
+  try {
+    serialized = JSON.stringify(value);
+  } catch {
+    return { success: false, error: "This change could not be saved." };
+  }
+  if (serialized.length > 5_000_000) return { success: false, error: "This workspace is too large to save." };
+  writeWorkspaceSection(profile.id, section, JSON.parse(serialized) as unknown);
   return { success: true };
 }
 

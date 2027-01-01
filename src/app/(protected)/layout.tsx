@@ -5,6 +5,9 @@ import { getAdminSessionUser } from "@/lib/admin-auth";
 import Sidebar from "@/components/sidebar/sidebar";
 import Header from "@/components/header/header";
 import { AccountProfileProvider } from "@/components/account-profile/account-profile";
+import { DashboardDataProvider } from "@/components/dashboard-data/dashboard-data";
+import { DashboardSettingsProvider } from "@/components/dashboard-settings/dashboard-settings";
+import { readWorkspaceSection } from "@/lib/admin-db";
 
 export const instant = false;
 
@@ -19,7 +22,11 @@ async function SignedInSite({ children }: { children: ReactNode }) {
         <Sidebar />
         <main>
           <Header />
-          {children}
+          <DashboardDataProvider initialData={readWorkspaceSection(profile.id, "dashboard")}>
+            <DashboardSettingsProvider initialSettings={readWorkspaceSection(profile.id, "settings")}>
+              {children}
+            </DashboardSettingsProvider>
+          </DashboardDataProvider>
         </main>
       </div>
     </AccountProfileProvider>

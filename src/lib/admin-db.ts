@@ -42,6 +42,14 @@ export function getAdminDatabase() {
       window_started_at INTEGER NOT NULL,
       blocked_until INTEGER NOT NULL
     );
+
+    CREATE TABLE IF NOT EXISTS account_workspace_data (
+      account_id TEXT NOT NULL REFERENCES admin_accounts(id) ON DELETE CASCADE,
+      section TEXT NOT NULL,
+      data_json TEXT NOT NULL,
+      updated_at INTEGER NOT NULL,
+      PRIMARY KEY (account_id, section)
+    );
   `);
 
   const accountColumns = database.prepare("PRAGMA table_info(admin_accounts)").all() as Array<{ name: string }>;
@@ -59,6 +67,27 @@ export function getAdminDatabase() {
   }
 
   return database;
+}
+
+export function readWorkspaceSection(accountId: string, section: string) {
+  const row = getAdminDatabase()
+    .prepare("SELECT data_json AS dataJson FROM account_workspace_data WHERE account_id = ? AND section = ?")
+    .get(accountId, section) as { dataJson: string } | undefined;
+  if (!row) return null;
+  try {
+    return JSON.parse(row.dataJson) as unknown;
+  } catch {
+    return null;
+  }
+}
+
+export function writeWorkspaceSection(accountId: string, section: string, value: unknown) {
+  getAdminDatabase()
+    .prepare(`INSERT INTO account_workspace_data (account_id, section, data_json, updated_at)
+              VALUES (?, ?, ?, ?)
+              ON CONFLICT(account_id, section) DO UPDATE SET
+                data_json = excluded.data_json, updated_at = excluded.updated_at`)
+    .run(accountId, section, JSON.stringify(value), Date.now());
 }
 
 export function findAdminByUsername(username: string) {

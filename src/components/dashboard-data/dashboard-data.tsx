@@ -1,20 +1,19 @@
 "use client";
 
-import { createContext, startTransition, useContext, useEffect, useState, type ReactNode } from "react";
-
-export type ReportPeriod = "Last 7 days" | "Last 30 days" | "Last 90 days" | "This year";
+import {
+  createContext,
+  startTransition,
+  useCallback,
+  useContext,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type ReactNode,
+} from "react";
+import { buildRevenuePoints, calculateNetIncome } from "@/lib/dashboard-transactions";
+import { saveWorkspaceSection } from "@/app/admin/actions";
 export type OrderStatus = "Completed" | "Processing" | "Pending";
-
-export type PeriodMetric = {
-  revenue: number;
-  orders: number;
-  customers: number;
-  average: number;
-  change: string;
-  ordersChange: string;
-  customersChange: string;
-  averageChange: string;
-};
 
 export type ProductRecord = {
   name: string;
@@ -36,8 +35,6 @@ export type IncomeRecord = {
   paymentMethod: string;
   payee: string;
   details: string;
-  periods: ReportPeriod[];
-  inLast30Days: boolean;
 };
 export type ExpenseRecord = IncomeRecord;
 export type AdminNote = {
@@ -60,15 +57,10 @@ export type OrderRecord = {
 };
 
 export type DashboardData = {
-  periodMetrics: Record<ReportPeriod, PeriodMetric>;
   financial: {
     income: number;
     expenses: number;
     netIncome: number;
-    target: number;
-    incomeChange: string;
-    expenseChange: string;
-    netChange: string;
   };
   products: ProductRecord[];
   revenueSources: RevenueSourceRecord[];
@@ -81,13 +73,7 @@ export type DashboardData = {
 };
 
 export const defaultDashboardData: DashboardData = {
-  periodMetrics: {
-    "Last 7 days": { revenue: 5840, orders: 286, customers: 42, average: 20.42, change: "+6.7%", ordersChange: "+7.1%", customersChange: "+4.2%", averageChange: "+0.8%" },
-    "Last 30 days": { revenue: 24580, orders: 1248, customers: 186, average: 19.69, change: "+12.8%", ordersChange: "+8.2%", customersChange: "+5.4%", averageChange: "−2.1%" },
-    "Last 90 days": { revenue: 71240, orders: 3864, customers: 612, average: 18.44, change: "+10.2%", ordersChange: "+8.2%", customersChange: "+5.4%", averageChange: "−1.2%" },
-    "This year": { revenue: 186420, orders: 10284, customers: 1486, average: 18.12, change: "+14.6%", ordersChange: "+9.8%", customersChange: "+7.3%", averageChange: "−0.6%" },
-  },
-  financial: { income: 0, expenses: 21730, netIncome: 26564, target: 56000, incomeChange: "+12.8%", expenseChange: "−3.2%", netChange: "+19.6%" },
+  financial: { income: 0, expenses: 0, netIncome: 0 },
   products: [
     { name: "Everyday backpack", category: "Accessories", sku: "BP-104", units: 284, revenue: 8520, change: "+18.4%" },
     { name: "Ceramic travel mug", category: "Home & living", sku: "MG-208", units: 216, revenue: 6264, change: "+9.6%" },
@@ -100,10 +86,10 @@ export const defaultDashboardData: DashboardData = {
     { id: "source-retail", name: "Retail / in person", amount: 0 },
   ],
   expenses: [
-    { id: "expense-inventory", name: "Inventory & supplies", amount: 12240 },
-    { id: "expense-marketing", name: "Marketing", amount: 4560 },
-    { id: "expense-fees", name: "Fees & shipping", amount: 2940 },
-    { id: "expense-refunds", name: "Refunds & adjustments", amount: 1990 },
+    { id: "expense-inventory", name: "Inventory & supplies", amount: 0 },
+    { id: "expense-marketing", name: "Marketing", amount: 0 },
+    { id: "expense-fees", name: "Fees & shipping", amount: 0 },
+    { id: "expense-refunds", name: "Refunds & adjustments", amount: 0 },
   ],
   revenuePoints: [],
   incomeRecords: [],
@@ -132,6 +118,7 @@ export const defaultDashboardData: DashboardData = {
 type DashboardDataContextValue = {
   data: DashboardData;
   updateData: (update: (current: DashboardData) => DashboardData) => void;
+  persistence: "saved" | "saving" | "error";
 };
 
 const DashboardDataContext = createContext<DashboardDataContextValue | null>(null);
@@ -140,68 +127,112 @@ const storageKey = "metricflow-dashboard-data";
 function mergeStoredData(value: unknown): DashboardData {
   if (!value || typeof value !== "object") return defaultDashboardData;
   const stored = value as Partial<DashboardData>;
+  const storedIncomeRecords = Array.isArray(stored.incomeRecords)
+    ? stored.incomeRecords
+    : [];
+  const storedExpenseRecords = Array.isArray(stored.expenseRecords)
+    ? stored.expenseRecords
+    : [];
+  const incomeRecords = storedIncomeRecords;
+  const expenseRecords = storedExpenseRecords;
+
+  const storedExpenses = Array.isArray(stored.expenses)
+    ? stored.expenses
+    : defaultDashboardData.expenses;
+  const expenses = storedExpenses.map((category) => ({
+    ...category,
+    amount: 0,
+  }));
+  for (const record of expenseRecords) {
+    const category = expenses.find((item) => item.name === record.category);
+    if (category) {
+      category.amount += record.amount;
+    } else {
+      expenses.push({
+        id: `expense-${record.id}`,
+        name: record.category,
+        amount: record.amount,
+      });
+    }
+  }
+
   return {
     ...defaultDashboardData,
     ...stored,
-    periodMetrics: { ...defaultDashboardData.periodMetrics, ...stored.periodMetrics },
     products: Array.isArray(stored.products) ? stored.products : defaultDashboardData.products,
     revenueSources: (() => {
-      const incomeRecords = Array.isArray(stored.incomeRecords) ? stored.incomeRecords : [];
       const existing = Array.isArray(stored.revenueSources) ? stored.revenueSources : defaultDashboardData.revenueSources;
       const sources = existing.map((source) => ({ ...source, amount: 0 }));
       for (const record of incomeRecords) {
-        if (!record.inLast30Days) continue;
         const source = sources.find((item) => item.name === record.category);
         if (source) source.amount += record.amount;
         else sources.push({ id: `income-${record.id}`, name: record.category, amount: record.amount });
       }
       return sources;
     })(),
-    expenses: Array.isArray(stored.expenses) ? stored.expenses : defaultDashboardData.expenses,
-    revenuePoints: Array.isArray(stored.revenuePoints) ? stored.revenuePoints : [],
-    incomeRecords: Array.isArray(stored.incomeRecords) ? stored.incomeRecords : [],
-    expenseRecords: Array.isArray(stored.expenseRecords) ? stored.expenseRecords : [],
-    financial: {
-      ...defaultDashboardData.financial,
-      ...stored.financial,
-      income: Array.isArray(stored.incomeRecords)
-        ? stored.incomeRecords.filter((record) => record.inLast30Days).reduce((sum, record) => sum + record.amount, 0)
-        : 0,
-    },
+    expenses,
+    revenuePoints: buildRevenuePoints(incomeRecords),
+    incomeRecords,
+    expenseRecords,
+    financial: (() => {
+      const financial = {
+        ...defaultDashboardData.financial,
+        ...stored.financial,
+        income: incomeRecords
+          .reduce((sum, record) => sum + record.amount, 0),
+        expenses: expenseRecords.reduce((sum, record) => sum + record.amount, 0),
+      };
+
+      return {
+        ...financial,
+        netIncome: calculateNetIncome(financial.income, financial.expenses),
+      };
+    })(),
     notes: Array.isArray(stored.notes) ? stored.notes : defaultDashboardData.notes,
     orders: Array.isArray(stored.orders) ? stored.orders : defaultDashboardData.orders,
   };
 }
 
-export function DashboardDataProvider({ children }: { children: ReactNode }) {
-  const [data, setData] = useState(defaultDashboardData);
+export function DashboardDataProvider({ children, initialData = null }: { children: ReactNode; initialData?: unknown }) {
+  const [data, setData] = useState(() => initialData ? mergeStoredData(initialData) : defaultDashboardData);
+  const dataRef = useRef(data);
+  const saveQueue = useRef<Promise<void>>(Promise.resolve());
+  const [persistence, setPersistence] = useState<"saved" | "saving" | "error">("saved");
 
   useEffect(() => {
+    if (initialData) return;
     try {
       const stored = window.localStorage.getItem(storageKey);
       if (stored) {
         const next = mergeStoredData(JSON.parse(stored));
+        dataRef.current = next;
         startTransition(() => setData(next));
+        saveQueue.current = saveQueue.current.then(async () => {
+          const result = await saveWorkspaceSection("dashboard", next);
+          setPersistence(result.success ? "saved" : "error");
+          if (result.success) window.localStorage.removeItem(storageKey);
+        }).catch(() => setPersistence("error"));
       }
     } catch {
-      // Keep the built-in sample data if local storage is unavailable.
+      // Keep the server-provided workspace if legacy browser data is unavailable.
     }
+  }, [initialData]);
+
+  const updateData = useCallback((update: (current: DashboardData) => DashboardData) => {
+    const next = update(dataRef.current);
+    dataRef.current = next;
+    setData(next);
+    setPersistence("saving");
+    saveQueue.current = saveQueue.current.then(async () => {
+      const result = await saveWorkspaceSection("dashboard", next);
+      setPersistence(result.success ? "saved" : "error");
+    }).catch(() => setPersistence("error"));
   }, []);
 
-  function updateData(update: (current: DashboardData) => DashboardData) {
-    setData((current) => {
-      const next = update(current);
-      try {
-        window.localStorage.setItem(storageKey, JSON.stringify(next));
-      } catch {
-        // The visible app state still updates if browser storage is full or disabled.
-      }
-      return next;
-    });
-  }
+  const contextValue = useMemo(() => ({ data, updateData, persistence }), [data, updateData, persistence]);
 
   return (
-    <DashboardDataContext.Provider value={{ data, updateData }}>
+    <DashboardDataContext.Provider value={contextValue}>
       {children}
     </DashboardDataContext.Provider>
   );
