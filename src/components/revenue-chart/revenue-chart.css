@@ -436,3 +436,9 @@
     width: min(62vw, 200px);
   }
 }
+.order-status__empty {
+  margin: 4px 0 0;
+  color: var(--color-text-secondary);
+  font-size: 13px;
+  text-align: center;
+}

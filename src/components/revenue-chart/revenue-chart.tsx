@@ -41,12 +41,6 @@ type StatusSegment = OrderStatusDatum & {
   percentage: number;
 };
 
-const defaultOrderStatuses: OrderStatusDatum[] = [
-  { label: "Completed", count: 624, kind: "completed" },
-  { label: "Processing", count: 374, kind: "processing" },
-  { label: "Pending", count: 250, kind: "pending" },
-];
-
 const chartHeight = 300;
 const donutRadius = 61;
 const donutCircumference = 2 * Math.PI * donutRadius;
@@ -274,6 +268,8 @@ function OrderStatusPanel({ statuses }: { statuses: OrderStatusDatum[] }) {
         </div>
       </div>
 
+      {totalOrders === 0 && <p className="order-status__empty">Order status totals will appear after you add orders.</p>}
+
       <ul className="status-list order-status__list">
         {statusItems.map((status) => (
           <li key={status.kind}>
@@ -293,12 +289,17 @@ function OrderStatusPanel({ statuses }: { statuses: OrderStatusDatum[] }) {
 
 export default function RevenueChart({
   revenueData = [],
-  orderStatuses = defaultOrderStatuses,
+  orderStatuses,
   showOrderStatuses = true,
 }: RevenueChartProps) {
   const { period } = useDashboardPeriod();
   const { data } = useDashboardData();
   const { settings } = useDashboardSettings();
+  const actualOrderStatuses: OrderStatusDatum[] = [
+    { label: "Completed", count: data.orders.filter((order) => order.status === "Completed").length, kind: "completed" },
+    { label: "Processing", count: data.orders.filter((order) => order.status === "Processing").length, kind: "processing" },
+    { label: "Pending", count: data.orders.filter((order) => order.status === "Pending").length, kind: "pending" },
+  ];
   const chartRevenueData = revenueData.length ? revenueData : data.revenuePoints;
   const [granularity, setGranularity] = useState<ChartGranularity>("Daily");
   const [browseState, setBrowseState] = useState<{
@@ -574,7 +575,7 @@ export default function RevenueChart({
           </span>
         </footer>
       </article>
-      {showOrderStatuses && <OrderStatusPanel statuses={orderStatuses} />}
+      {showOrderStatuses && <OrderStatusPanel statuses={orderStatuses ?? actualOrderStatuses} />}
     </>
   );
 }

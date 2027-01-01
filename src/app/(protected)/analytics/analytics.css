@@ -47,24 +47,6 @@
   color: var(--color-text-secondary);
 }
 
-.analytics__sample-label {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  padding: 8px 14px;
-  border-radius: 999px;
-  background: var(--color-surface-muted);
-  color: var(--color-text-secondary);
-  white-space: nowrap;
-}
-
-.analytics__sample-label span {
-  width: 8px;
-  height: 8px;
-  border-radius: 50%;
-  background: var(--color-primary);
-}
-
 .analytics__financial-grid {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
