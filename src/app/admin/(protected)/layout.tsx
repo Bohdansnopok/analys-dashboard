@@ -15,9 +15,9 @@ export default async function AdminLayout({ children }: { children: ReactNode })
   if (!profile) redirect("/login");
 
   return (
-    <AccountProfileProvider initialProfile={profile}>
-      <DashboardDataProvider initialData={readWorkspaceSection(profile.id, "dashboard")}>
-        <DashboardSettingsProvider initialSettings={readWorkspaceSection(profile.id, "settings")}>
+    <AccountProfileProvider key={profile.id} initialProfile={profile}>
+      <DashboardDataProvider key={`dashboard-${profile.id}`} initialData={readWorkspaceSection(profile.id, "dashboard")}>
+        <DashboardSettingsProvider key={`settings-${profile.id}`} initialSettings={readWorkspaceSection(profile.id, "settings")}>
           <div className="site-wrapper flex">
             <Sidebar />
             <main>
