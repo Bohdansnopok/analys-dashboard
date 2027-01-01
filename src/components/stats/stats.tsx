@@ -1,34 +1,16 @@
 "use client";
 
-import {
-  useDashboardPeriod,
-  type DashboardPeriod,
-} from "@/components/dashboard-period/dashboard-period";
+import { useDashboardPeriod } from "@/components/dashboard-period/dashboard-period";
 import { useDashboardData } from "@/components/dashboard-data/dashboard-data";
+import { getDashboardMetrics } from "@/lib/dashboard-metrics";
+import { useDashboardSettings } from "@/components/dashboard-settings/dashboard-settings";
 import "./stats.css";
-
-type Metric = {
-  title: string;
-  value: string;
-  change: string;
-  negative?: boolean;
-};
 
 export default function Stats() {
   const { period } = useDashboardPeriod();
   const { data } = useDashboardData();
-  const values = data.periodMetrics[period as DashboardPeriod];
-  const currency = new Intl.NumberFormat("en-US", {
-    style: "currency",
-    currency: "USD",
-    maximumFractionDigits: 2,
-  });
-  const metrics: Metric[] = [
-    { title: "Total Revenue", value: currency.format(values.revenue), change: values.change },
-    { title: "Total orders", value: values.orders.toLocaleString("en-US"), change: values.ordersChange },
-    { title: "New customers", value: values.customers.toLocaleString("en-US"), change: values.customersChange },
-    { title: "Average order value", value: currency.format(values.average), change: values.averageChange, negative: values.averageChange.startsWith("−") || values.averageChange.startsWith("-") },
-  ];
+  const { settings } = useDashboardSettings();
+  const metrics = getDashboardMetrics(data, period, new Date(), settings.currency);
 
   return (
     <section className="stats">
@@ -46,9 +28,7 @@ export default function Stats() {
               >
                 {metric.change}
               </span>
-              <span className="stats__up-percentage__label text-muted">
-                vs. previous period
-              </span>
+              <span className="stats__up-percentage__label text-muted">vs. previous period</span>
             </div>
           </article>
         ))}

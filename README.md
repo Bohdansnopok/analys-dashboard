@@ -1,48 +1,25 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# MetricFlow Analytics
 
-## Getting Started
+MetricFlow is a Next.js dashboard for account-based business analytics. Account registration, authentication, dashboard records, and workspace settings use the local SQLite database configured by `ADMIN_DATABASE_PATH` (defaults to `.data/admin.sqlite`). Dashboard records are isolated by account and survive browser and server restarts.
 
-First, run the development server:
+## Run locally
 
-```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
-```
+1. Copy `.env.example` to `.env.local`.
+2. Set `ADMIN_SESSION_SECRET` to a unique random secret of at least 32 characters. Generate one with `openssl rand -base64 32`.
+3. Install dependencies with `npm install`.
+4. Start the app with `npm run dev` and open `http://localhost:3000`.
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+Create an account at `/register`, then sign in at `/login`. New accounts require passwords of at least 8 characters; existing accounts can still sign in and then choose a longer password. Passwords are stored as scrypt hashes. Login and signup attempts are rate limited. The analytics workspace and `/admin` require a signed-in account.
 
-## Accounts and access
+## Storage and deployment
 
-Set `ADMIN_SESSION_SECRET` to a random secret of at least 32 characters. Generate one with:
+SQLite is the current persistence layer until an external database is configured. The deployment must provide persistent writable storage for the database file and its SQLite WAL files. Set `ADMIN_DATABASE_PATH` to that location when the app runs from an ephemeral filesystem. Do not deploy this SQLite configuration on a serverless platform without a persistent filesystem. Keep the database and `.env.local` private and include them in backups.
 
-```bash
-openssl rand -base64 32
-```
+Workspace data is stored as account-scoped JSON documents in SQLite. CSV export downloads order, income, and expense records. PDF export opens the browser print dialog; choose “Save as PDF”.
 
-People can create an account at `/register` and sign in at `/login` with their username or email and password. Passwords are hashed before storage; new accounts require at least 4 characters. Existing username-only accounts remain valid and can still sign in by username. Account records live in the local SQLite file `.data/admin.sqlite` and remain there across app restarts. No external database service is needed for local use.
+## Commands
 
-The dashboard pages require a signed-in account. The admin panel at `/admin` is open without signing in. Keep `.env.local` and `.data/admin.sqlite` private. The local SQLite file requires persistent writable storage when deploying the app.
-
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
-
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
-
-## Learn More
-
-To learn more about Next.js, take a look at the following resources:
-
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
-
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
-
-## Deploy on Vercel
-
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
-
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+- `npm run dev` — start the development server
+- `npm run lint` — run ESLint
+- `npm run build` — create a production build
+- `npm run start` — serve the production build

@@ -14,11 +14,14 @@ import {
   changeIncomeTotals,
 } from "@/lib/dashboard-transactions";
 import { formatCalendarDate, formatCurrency, formatDate } from "@/lib/format";
+import { useDashboardSettings } from "@/components/dashboard-settings/dashboard-settings";
 import AdminOrderTable from "./orders-table";
 import "../admin.css";
 
 export default function AdminPage() {
   const { data, updateData, persistence } = useDashboardData();
+  const { settings } = useDashboardSettings();
+  const currency = (value: number) => formatCurrency(value, { currency: settings.currency });
   const income = data.financial.income;
   const expenses = data.financial.expenses;
   const net = data.financial.netIncome;
@@ -71,6 +74,7 @@ export default function AdminPage() {
   const [customerCompany, setCustomerCompany] = useState("");
   const [editingCustomerId, setEditingCustomerId] = useState<string | null>(null);
   const [catalogError, setCatalogError] = useState("");
+  const [orderError, setOrderError] = useState("");
   const incomeRecords = [...data.incomeRecords].sort((first, second) => second.date.localeCompare(first.date));
   const expenseRecords = [...data.expenseRecords].sort((first, second) => second.date.localeCompare(first.date));
 
@@ -138,14 +142,19 @@ export default function AdminPage() {
     event.preventDefault();
     const form = new FormData(event.currentTarget);
     const customer = String(form.get("customer")).trim();
-    const maxOrderNumber = Math.max(2048, ...data.orders.map((order) => Number(order.id.replace(/\D/g, "")) || 0));
-    const id = String(form.get("orderId")).trim() || `ORD-${maxOrderNumber + 1}`;
+    const maxOrderNumber = Math.max(0, ...data.orders.map((order) => Number(order.id.replace(/\D/g, "")) || 0));
+    const id = String(form.get("orderId")).trim().toUpperCase() || `ORD-${String(maxOrderNumber + 1).padStart(4, "0")}`;
+    if (data.orders.some((order) => order.id.toLowerCase() === id.toLowerCase())) {
+      setOrderError("An order with this ID already exists.");
+      return;
+    }
+    setOrderError("");
     const initials = customer.split(/\s+/).slice(0, 2).map((part) => part[0]?.toUpperCase() ?? "").join("");
     const order = {
       id,
       initials,
       customer,
-      email: String(form.get("email")),
+      email: String(form.get("email")).trim().toLowerCase(),
       date: String(form.get("date")),
       amount: Number(form.get("amount")) || 0,
       status: String(form.get("status")) as "Pending" | "Processing" | "Completed",
@@ -233,7 +242,7 @@ export default function AdminPage() {
       setCatalogError("Enter a customer name and a valid email address.");
       return;
     }
-    const collision = data.customers.find((item) => item.email.toLowerCase() === email && item.id !== editingCustomerId);
+    const collision = customers.find((item) => item.email.toLowerCase() === email && item.id !== editingCustomerId);
     if (collision) {
       setCatalogError("A customer with this email already exists.");
       return;
@@ -242,7 +251,7 @@ export default function AdminPage() {
       id: editingCustomerId ?? crypto.randomUUID(), name, email,
       phone: customerPhone.trim(), company: customerCompany.trim(),
     };
-    const previousCustomer = data.customers.find((item) => item.id === customer.id);
+    const previousCustomer = customers.find((item) => item.id === customer.id);
     updateData((current) => ({
       ...current,
       customers: current.customers.some((item) => item.id === customer.id)
@@ -431,17 +440,17 @@ export default function AdminPage() {
       <section className="admin-workspace__summary" aria-label="Current overview">
         <article className="metric-card admin-workspace__metric">
           <span className="metric-label">Income overview</span>
-          <strong className="metric-value">{formatCurrency(income)}</strong>
+          <strong className="metric-value">{currency(income)}</strong>
           <span className="admin-workspace__metric-note">Calculated dashboard figure</span>
         </article>
         <article className="metric-card admin-workspace__metric">
           <span className="metric-label">Expense overview</span>
-          <strong className="metric-value">{formatCurrency(expenses)}</strong>
+          <strong className="metric-value">{currency(expenses)}</strong>
           <span className="admin-workspace__metric-note">Across {data.expenses.length} categories</span>
         </article>
         <article className="metric-card admin-workspace__metric">
           <span className="metric-label">Net overview</span>
-          <strong className="metric-value">{formatCurrency(net)}</strong>
+          <strong className="metric-value">{currency(net)}</strong>
           <span className="admin-workspace__metric-note">Income minus expenses</span>
         </article>
         <article className="metric-card admin-workspace__metric">
@@ -567,7 +576,7 @@ export default function AdminPage() {
                     <td data-label="Category"><button className="admin-income-record-trigger" type="button" onClick={() => setSelectedIncome(record)}>{record.category}</button></td>
                     <td data-label="Details">{[record.payee, record.details].filter(Boolean).join(" · ") || "—"}</td>
                     <td data-label="Method">{record.paymentMethod}</td>
-                    <td className="numeric" data-label="Amount">{formatCurrency(record.amount)}</td>
+                    <td className="numeric" data-label="Amount">{currency(record.amount)}</td>
                     <td data-label="Action"><div className="admin-record-actions"><button className="button admin-data-row-action" type="button" onClick={() => editIncome(record)}>Edit</button><button className="button admin-data-row-action" type="button" onClick={() => removeIncome(record.id)}>Delete</button></div></td>
                   </tr>
                 ))}
@@ -594,7 +603,7 @@ export default function AdminPage() {
                     <td data-label="Category"><button className="admin-income-record-trigger" type="button" onClick={() => setSelectedExpense(record)}>{record.category}</button></td>
                     <td data-label="Details">{[record.payee, record.details].filter(Boolean).join(" · ") || "—"}</td>
                     <td data-label="Method">{record.paymentMethod}</td>
-                    <td className="numeric" data-label="Amount">{formatCurrency(record.amount)}</td>
+                    <td className="numeric" data-label="Amount">{currency(record.amount)}</td>
                     <td data-label="Action"><div className="admin-record-actions"><button className="button admin-data-row-action" type="button" onClick={() => editExpense(record)}>Edit</button><button className="button admin-data-row-action" type="button" onClick={() => removeExpense(record.id)}>Delete</button></div></td>
                   </tr>
                 ))}
@@ -611,7 +620,7 @@ export default function AdminPage() {
           <div className="admin-data-list">
             {data.expenses.map((item) => (
               <div className="admin-data-list__row" key={item.id}>
-                <button className="admin-income-record-trigger" type="button" onClick={() => setSelectedExpenseCategory(item)}>{item.name}</button><strong>{formatCurrency(item.amount)}</strong>
+                <button className="admin-income-record-trigger" type="button" onClick={() => setSelectedExpenseCategory(item)}>{item.name}</button><strong>{currency(item.amount)}</strong>
               </div>
             ))}
           </div>
@@ -624,7 +633,7 @@ export default function AdminPage() {
           <div className="admin-data-list">
             {data.revenueSources.map((item) => (
               <div className="admin-data-list__row" key={item.id}>
-                <span>{item.name}</span><strong>{formatCurrency(item.amount)}</strong>
+                <span>{item.name}</span><strong>{currency(item.amount)}</strong>
               </div>
             ))}
           </div>
@@ -651,7 +660,7 @@ export default function AdminPage() {
             <thead><tr><th>Product</th><th>Category</th><th>SKU</th><th>Price</th><th>Stock</th><th>Units sold</th><th>Revenue</th><th>Change</th><th>Actions</th></tr></thead>
             <tbody>{data.products.map((product) => (
               <tr key={product.sku}>
-                <td data-label="Product"><strong>{product.name}</strong></td><td data-label="Category">{product.category}</td><td data-label="SKU">{product.sku}</td><td data-label="Price">{formatCurrency(product.price ?? 0)}</td><td data-label="Stock">{product.stock ?? "—"}</td><td data-label="Units sold">{product.units}</td><td data-label="Revenue">{formatCurrency(product.revenue)}</td><td data-label="Change">{product.change}</td><td data-label="Actions"><div className="admin-record-actions"><button className="button admin-data-row-action" type="button" onClick={() => editProduct(product)}>Edit</button><button className="button admin-data-row-action" type="button" onClick={() => removeProduct(product.sku)}>Delete</button></div></td>
+                <td data-label="Product"><strong>{product.name}</strong></td><td data-label="Category">{product.category}</td><td data-label="SKU">{product.sku}</td><td data-label="Price">{currency(product.price ?? 0)}</td><td data-label="Stock">{product.stock ?? "—"}</td><td data-label="Units sold">{product.units}</td><td data-label="Revenue">{currency(product.revenue)}</td><td data-label="Change">{product.change}</td><td data-label="Actions"><div className="admin-record-actions"><button className="button admin-data-row-action" type="button" onClick={() => editProduct(product)}>Edit</button><button className="button admin-data-row-action" type="button" onClick={() => removeProduct(product.sku)}>Delete</button></div></td>
               </tr>
             ))}{data.products.length === 0 && <tr><td colSpan={9}>No products yet.</td></tr>}</tbody>
           </table>
@@ -674,7 +683,7 @@ export default function AdminPage() {
           <table className="data-table admin-data-table admin-customer-table">
             <thead><tr><th>Customer</th><th>Email</th><th>Phone</th><th>Company</th><th>Orders</th><th>Lifetime value</th><th>Actions</th></tr></thead>
             <tbody>{customers.map((customer) => (
-              <tr key={customer.email}><td data-label="Customer"><strong>{customer.name}</strong></td><td data-label="Email">{customer.email}</td><td data-label="Phone">{customer.phone || "—"}</td><td data-label="Company">{customer.company || "—"}</td><td data-label="Orders">{customer.orderCount}</td><td className="numeric" data-label="Lifetime value">{formatCurrency(customer.totalSpent)}</td><td data-label="Actions"><div className="admin-record-actions"><button className="button admin-data-row-action" type="button" onClick={() => editCustomer(customer)}>Edit</button><button className="button admin-data-row-action" type="button" disabled={customer.orderCount > 0} title={customer.orderCount > 0 ? "Customers with orders are kept in order history" : undefined} onClick={() => removeCustomer(customer)}>Delete</button></div></td></tr>
+              <tr key={customer.email}><td data-label="Customer"><strong>{customer.name}</strong></td><td data-label="Email">{customer.email}</td><td data-label="Phone">{customer.phone || "—"}</td><td data-label="Company">{customer.company || "—"}</td><td data-label="Orders">{customer.orderCount}</td><td className="numeric" data-label="Lifetime value">{currency(customer.totalSpent)}</td><td data-label="Actions"><div className="admin-record-actions"><button className="button admin-data-row-action" type="button" onClick={() => editCustomer(customer)}>Edit</button><button className="button admin-data-row-action" type="button" disabled={customer.orderCount > 0} title={customer.orderCount > 0 ? "Customers with orders are kept in order history" : undefined} onClick={() => removeCustomer(customer)}>Delete</button></div></td></tr>
             ))}{customers.length === 0 && <tr><td colSpan={7}>No customers yet.</td></tr>}</tbody>
           </table>
         </div>
@@ -707,14 +716,15 @@ export default function AdminPage() {
         <form className="admin-order-form" onSubmit={saveOrder}>
           <label className="admin-order-field"><span>Customer name <b>*</b></span><input className="field" name="customer" placeholder="Full name" required /></label>
           <label className="admin-order-field"><span>Email <b>*</b></span><input className="field" name="email" type="email" placeholder="name@example.com" required /></label>
-          <label className="admin-order-field"><span>Order ID</span><input className="field" name="orderId" placeholder="Generated automatically" /></label>
+          <label className="admin-order-field"><span>Order ID</span><input className="field" name="orderId" maxLength={64} placeholder="Generated automatically" /></label>
           <label className="admin-order-field"><span>Order date <b>*</b></span><input className="field" name="date" type="date" required /></label>
           <label className="admin-order-field"><span>Amount <b>*</b></span><input className="field" name="amount" type="number" min="0.01" step="0.01" placeholder="0.00" required /></label>
           <label className="admin-order-field"><span>Status <b>*</b></span><select className="field" name="status"><option>Pending</option><option>Processing</option><option>Completed</option></select></label>
           <label className="admin-order-field"><span>Payment method</span><select className="field" name="paymentMethod" defaultValue="Card"><option>Card</option><option>Cash</option><option>Bank transfer</option><option>Other</option></select></label>
           <label className="admin-order-field"><span>Sales channel</span><select className="field" name="channel" defaultValue="Online store"><option>Online store</option><option>Marketplace</option><option>Retail / in person</option></select></label>
           <label className="admin-order-field admin-order-field--wide"><span>Order details</span><textarea className="field admin-order-notes" name="details" rows={2} placeholder="Items, delivery details or notes" /></label>
-          <div className="admin-order-form__actions"><button className="button" type="reset">Clear form</button><button className="button is-primary" type="submit">Add order</button></div>
+          {orderError && <p className="admin-form-error" role="alert">{orderError}</p>}
+          <div className="admin-order-form__actions"><button className="button" type="reset" onClick={() => setOrderError("")}>Clear form</button><button className="button is-primary" type="submit">Add order</button></div>
         </form>
       </section>
 
@@ -730,7 +740,7 @@ export default function AdminPage() {
             <header className="admin-record-modal__heading"><div><span className="badge is-success">Income</span><h2 id="income-details-title">Income details</h2></div><button className="icon-button" type="button" aria-label="Close" onClick={() => setSelectedIncome(null)}>×</button></header>
             <dl className="admin-record-modal__details">
               <div><dt>Category</dt><dd>{selectedIncome.category}</dd></div>
-              <div><dt>Amount</dt><dd>{formatCurrency(selectedIncome.amount)}</dd></div>
+              <div><dt>Amount</dt><dd>{currency(selectedIncome.amount)}</dd></div>
               <div><dt>Date</dt><dd>{formatDate(new Date(`${selectedIncome.date}T00:00:00Z`), { dateStyle: "long", timeZone: "UTC" })}</dd></div>
               <div><dt>Payment method</dt><dd>{selectedIncome.paymentMethod || "—"}</dd></div>
               <div><dt>Customer or payer</dt><dd>{selectedIncome.payee || "—"}</dd></div>
@@ -746,7 +756,7 @@ export default function AdminPage() {
           <button className="admin-record-modal-backdrop" type="button" aria-label="Close expense category details" onClick={() => setSelectedExpenseCategory(null)} />
           <section className="panel admin-record-modal" role="dialog" aria-modal="true" aria-labelledby="expense-details-title">
             <header className="admin-record-modal__heading"><div><span className="badge is-warning">Expense overview</span><h2 id="expense-details-title">{selectedExpenseCategory.name}</h2></div><button className="icon-button" type="button" aria-label="Close" onClick={() => setSelectedExpenseCategory(null)}>×</button></header>
-            <dl className="admin-record-modal__details"><div><dt>Category</dt><dd>{selectedExpenseCategory.name}</dd></div><div><dt>Current category total</dt><dd>{formatCurrency(selectedExpenseCategory.amount)}</dd></div></dl>
+            <dl className="admin-record-modal__details"><div><dt>Category</dt><dd>{selectedExpenseCategory.name}</dd></div><div><dt>Current category total</dt><dd>{currency(selectedExpenseCategory.amount)}</dd></div></dl>
             <p className="admin-record-modal__note">
               {expenseRecords.filter((record) => record.category === selectedExpenseCategory.name).length} individual expense record(s) in this category.
             </p>
@@ -762,7 +772,7 @@ export default function AdminPage() {
             <header className="admin-record-modal__heading"><div><span className="badge is-warning">Expense</span><h2 id="expense-record-details-title">Expense details</h2></div><button className="icon-button" type="button" aria-label="Close" onClick={() => setSelectedExpense(null)}>×</button></header>
             <dl className="admin-record-modal__details">
               <div><dt>Category</dt><dd>{selectedExpense.category}</dd></div>
-              <div><dt>Amount</dt><dd>{formatCurrency(selectedExpense.amount)}</dd></div>
+              <div><dt>Amount</dt><dd>{currency(selectedExpense.amount)}</dd></div>
               <div><dt>Date</dt><dd>{formatDate(new Date(`${selectedExpense.date}T00:00:00Z`), { dateStyle: "long", timeZone: "UTC" })}</dd></div>
               <div><dt>Payment method</dt><dd>{selectedExpense.paymentMethod || "—"}</dd></div>
               <div><dt>Vendor or recipient</dt><dd>{selectedExpense.payee || "—"}</dd></div>

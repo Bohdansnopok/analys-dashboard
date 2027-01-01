@@ -79,12 +79,7 @@ export type DashboardData = {
 
 export const defaultDashboardData: DashboardData = {
   financial: { income: 0, expenses: 0, netIncome: 0 },
-  products: [
-    { name: "Everyday backpack", category: "Accessories", sku: "BP-104", units: 284, revenue: 8520, change: "+18.4%" },
-    { name: "Ceramic travel mug", category: "Home & living", sku: "MG-208", units: 216, revenue: 6264, change: "+9.6%" },
-    { name: "Insulated bottle", category: "Accessories", sku: "BT-310", units: 192, revenue: 5760, change: "−2.3%" },
-    { name: "Canvas weekend tote", category: "Bags", sku: "BG-022", units: 168, revenue: 5040, change: "+6.1%" },
-  ],
+  products: [],
   customers: [],
   revenueSources: [
     { id: "source-online", name: "Online store", amount: 0 },
@@ -100,25 +95,8 @@ export const defaultDashboardData: DashboardData = {
   revenuePoints: [],
   incomeRecords: [],
   expenseRecords: [],
-  notes: [
-    { id: "note-order-2047", recordType: "Order", relatedRecord: "ORD-2047 · Sarah Johnson", body: "Payment confirmation is still pending. Check processor status before changing the order.", createdAt: Date.UTC(2025, 4, 29), createdBy: "admin" },
-    { id: "note-product-bp104", recordType: "Product", relatedRecord: "Everyday backpack · BP-104", body: "Backpack sales are up this period. Confirm the next supplier restock.", createdAt: Date.UTC(2025, 4, 28), createdBy: "admin" },
-    { id: "note-expense-inventory", recordType: "Expense", relatedRecord: "Inventory & supplies", body: "Review the latest inventory invoice before closing this month’s expenses.", createdAt: Date.UTC(2025, 4, 27), createdBy: "admin" },
-  ],
-  orders: [
-    { id: "ORD-2048", initials: "AM", customer: "Alex Morgan", email: "alex.morgan@example.com", date: "2025-05-30", amount: 248, status: "Completed", avatarClass: "coral" },
-    { id: "ORD-2047", initials: "SJ", customer: "Sarah Johnson", email: "sarah.johnson@example.com", date: "2025-05-29", amount: 129.5, status: "Processing", avatarClass: "lavender" },
-    { id: "ORD-2046", initials: "DW", customer: "Daniel Wilson", email: "daniel.wilson@example.com", date: "2025-05-28", amount: 86, status: "Completed", avatarClass: "mint" },
-    { id: "ORD-2045", initials: "EB", customer: "Emma Brown", email: "emma.brown@example.com", date: "2025-05-27", amount: 315, status: "Pending", avatarClass: "violet" },
-    { id: "ORD-2044", initials: "NP", customer: "Noah Parker", email: "noah.parker@example.com", date: "2025-05-26", amount: 424, status: "Completed", avatarClass: "mint" },
-    { id: "ORD-2043", initials: "MC", customer: "Mia Carter", email: "mia.carter@example.com", date: "2025-05-25", amount: 74.25, status: "Processing", avatarClass: "coral" },
-    { id: "ORD-2042", initials: "LT", customer: "Lucas Turner", email: "lucas.turner@example.com", date: "2025-05-24", amount: 120, status: "Pending", avatarClass: "lavender" },
-    { id: "ORD-2041", initials: "OR", customer: "Olivia Reed", email: "olivia.reed@example.com", date: "2025-05-23", amount: 890, status: "Completed", avatarClass: "violet" },
-    { id: "ORD-2040", initials: "EB", customer: "Ethan Brooks", email: "ethan.brooks@example.com", date: "2025-05-22", amount: 179.99, status: "Processing", avatarClass: "mint" },
-    { id: "ORD-2039", initials: "AG", customer: "Ava Green", email: "ava.green@example.com", date: "2025-05-21", amount: 64, status: "Completed", avatarClass: "coral" },
-    { id: "ORD-2038", initials: "LH", customer: "Liam Hayes", email: "liam.hayes@example.com", date: "2025-05-20", amount: 245, status: "Pending", avatarClass: "lavender" },
-    { id: "ORD-2037", initials: "SM", customer: "Sofia Miller", email: "sofia.miller@example.com", date: "2025-05-19", amount: 512, status: "Completed", avatarClass: "violet" },
-  ],
+  notes: [],
+  orders: [],
 };
 
 type DashboardDataContextValue = {

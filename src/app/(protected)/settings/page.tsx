@@ -235,8 +235,8 @@ export default function SettingsPage() {
             <p>Confirm your current password, then choose a new one.</p>
             <form className="settings__password-form" onSubmit={savePassword}>
               <label className="settings__field"><span>Current password</span><input className="field" type="password" autoComplete="current-password" minLength={4} maxLength={128} required value={currentPassword} onChange={(event) => setCurrentPassword(event.target.value)} /></label>
-              <label className="settings__field"><span>New password</span><input className="field" type="password" autoComplete="new-password" minLength={4} maxLength={128} required value={newPassword} onChange={(event) => setNewPassword(event.target.value)} /></label>
-              <label className="settings__field"><span>Confirm new password</span><input className="field" type="password" autoComplete="new-password" minLength={4} maxLength={128} required value={confirmPassword} onChange={(event) => setConfirmPassword(event.target.value)} /></label>
+              <label className="settings__field"><span>New password</span><input className="field" type="password" autoComplete="new-password" minLength={8} maxLength={128} required value={newPassword} onChange={(event) => setNewPassword(event.target.value)} /></label>
+              <label className="settings__field"><span>Confirm new password</span><input className="field" type="password" autoComplete="new-password" minLength={8} maxLength={128} required value={confirmPassword} onChange={(event) => setConfirmPassword(event.target.value)} /></label>
               {passwordError && <p className="settings__error" role="alert">{passwordError}</p>}
               {passwordNotice && <p className="settings__saved" role="status">{passwordNotice}</p>}
               <div className="settings__dialog-actions">

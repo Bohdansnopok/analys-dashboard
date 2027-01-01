@@ -1,6 +1,6 @@
 "use client";
 
-import { createContext, useContext, useState, type ReactNode } from "react";
+import { createContext, useContext, useMemo, useState, type ReactNode } from "react";
 
 export const DASHBOARD_PERIODS = [
   "Last 7 days",
@@ -21,9 +21,10 @@ const DashboardPeriodContext =
 
 export function DashboardPeriodProvider({ children }: { children: ReactNode }) {
   const [period, setPeriod] = useState<DashboardPeriod>("Last 30 days");
+  const value = useMemo(() => ({ period, setPeriod }), [period]);
 
   return (
-    <DashboardPeriodContext.Provider value={{ period, setPeriod }}>
+    <DashboardPeriodContext.Provider value={value}>
       {children}
     </DashboardPeriodContext.Provider>
   );

@@ -8,6 +8,8 @@ import { AccountProfileProvider } from "@/components/account-profile/account-pro
 import { DashboardDataProvider } from "@/components/dashboard-data/dashboard-data";
 import { DashboardSettingsProvider } from "@/components/dashboard-settings/dashboard-settings";
 
+export const instant = false;
+
 export default async function AdminLayout({ children }: { children: ReactNode }) {
   const profile = await getAdminSessionUser();
   if (!profile) redirect("/login");

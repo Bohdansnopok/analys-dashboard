@@ -114,28 +114,14 @@
 
 .revenue-chart__period {
   min-height: 36px;
-  appearance: none;
   padding: 7px 31px 7px 11px;
   border: 1px solid var(--color-border-strong);
   border-radius: var(--radius-control);
-  background: var(--color-surface);
+  background-color: var(--color-surface);
   color: var(--color-text-secondary);
   font: inherit;
   font-size: 12px;
   cursor: pointer;
-}
-
-.revenue-chart__period-wrap svg {
-  position: absolute;
-  right: 10px;
-  width: 12px;
-  height: 12px;
-  fill: none;
-  pointer-events: none;
-  stroke: var(--color-text-muted);
-  stroke-linecap: round;
-  stroke-linejoin: round;
-  stroke-width: 1.5;
 }
 
 .revenue-chart__plot {

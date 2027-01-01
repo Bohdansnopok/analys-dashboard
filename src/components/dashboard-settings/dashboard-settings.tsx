@@ -18,12 +18,12 @@ export type DashboardSettings = {
 };
 
 export const defaultDashboardSettings: DashboardSettings = {
-  profileName: "Jordan Davis",
+  profileName: "",
   profileRole: "Business owner",
-  profileEmail: "jordan.davis@example.com",
-  profilePhone: "+1 (555) 014-2088",
-  workspaceName: "Northstar Goods",
-  workspaceEmail: "hello@northstargoods.com",
+  profileEmail: "",
+  profilePhone: "",
+  workspaceName: "",
+  workspaceEmail: "",
   currency: "USD",
   timeZone: "America/New_York",
   orderUpdates: true,

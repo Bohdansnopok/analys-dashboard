@@ -1,0 +1,113 @@
+import type {
+  DashboardData,
+  ExpenseRecord,
+  IncomeRecord,
+} from "@/components/dashboard-data/dashboard-data";
+
+export function calculateNetIncome(income: number, expenses: number) {
+  return income - expenses;
+}
+
+export function buildRevenuePoints(records: IncomeRecord[]) {
+  const totalsByDate = new Map<string, number>();
+  for (const record of records) {
+    totalsByDate.set(
+      record.date,
+      (totalsByDate.get(record.date) ?? 0) + record.amount,
+    );
+  }
+
+  return [...totalsByDate]
+    .map(([date, revenue]) => ({ id: `revenue-${date}`, date, revenue }))
+    .sort((first, second) => first.date.localeCompare(second.date));
+}
+
+export function changeIncomeTotals(
+  current: DashboardData,
+  record: IncomeRecord,
+  direction: 1 | -1,
+): DashboardData {
+  const delta = record.amount * direction;
+  let revenueSources = current.revenueSources;
+  const source = revenueSources.find((item) => item.name === record.category);
+  if (source) {
+    revenueSources = revenueSources
+      .map((item) =>
+        item.id === source.id
+          ? { ...item, amount: Math.max(0, item.amount + delta) }
+          : item,
+      )
+      .filter((item) => item.amount > 0 || item.id.startsWith("source-"));
+  } else if (direction > 0) {
+    revenueSources = [
+      ...revenueSources,
+      { id: `income-${record.id}`, name: record.category, amount: record.amount },
+    ];
+  }
+
+  const point = current.revenuePoints.find((item) => item.date === record.date);
+  const nextPointAmount = (point?.revenue ?? 0) + delta;
+  const revenuePoints = point
+    ? current.revenuePoints
+        .map((item) =>
+          item.date === record.date ? { ...item, revenue: nextPointAmount } : item,
+        )
+        .filter((item) => item.revenue > 0)
+    : direction > 0
+      ? [
+          ...current.revenuePoints,
+          { id: `revenue-${record.date}`, date: record.date, revenue: record.amount },
+        ].sort((first, second) => first.date.localeCompare(second.date))
+      : current.revenuePoints;
+
+  const financial = {
+    ...current.financial,
+    income: Math.max(0, current.financial.income + delta),
+  };
+
+  return {
+    ...current,
+    financial: {
+      ...financial,
+      netIncome: calculateNetIncome(financial.income, financial.expenses),
+    },
+    revenueSources,
+    revenuePoints,
+  };
+}
+
+export function changeExpenseTotals(
+  current: DashboardData,
+  record: ExpenseRecord,
+  direction: 1 | -1,
+): DashboardData {
+  const delta = record.amount * direction;
+  const category = current.expenses.find((item) => item.name === record.category);
+  const expenses = category
+    ? current.expenses.map((item) =>
+        item.id === category.id
+          ? { ...item, amount: Math.max(0, item.amount + delta) }
+          : item,
+      )
+    : direction > 0
+      ? [
+          ...current.expenses,
+          { id: `expense-${record.id}`, name: record.category, amount: record.amount },
+        ]
+      : current.expenses;
+
+  const financial = {
+    ...current.financial,
+    expenses: Math.max(0, current.financial.expenses + delta),
+  };
+
+  return {
+    ...current,
+    financial: {
+      ...financial,
+      netIncome: calculateNetIncome(financial.income, financial.expenses),
+    },
+    expenses,
+  };
+}
+

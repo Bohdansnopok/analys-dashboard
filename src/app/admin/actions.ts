@@ -55,11 +55,11 @@ export async function registerAdmin(
 
   const validUsername = /^[a-z0-9._-]{3,32}$/.test(username);
   const validEmail = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) && email.length <= 254;
-  const validPassword = typeof password === "string" && password.length >= 4 && password.length <= 128;
+  const validPassword = typeof password === "string" && password.length >= 8 && password.length <= 128;
 
   if (!validUsername || !validEmail || !validPassword) {
     recordFailedAttempts(rateLimitSubjects);
-    return { error: "Use a valid email, a 3–32 character username and a password of at least 4 characters." };
+    return { error: "Use a valid email, a 3–32 character username and a password of at least 8 characters." };
   }
 
   const account = await registerAdminAccount(username, email, password);
@@ -155,8 +155,8 @@ export async function changeAccountPassword(input: {
   if (input.currentPassword.length < 4 || input.currentPassword.length > 128) {
     return { error: "Enter your current password." };
   }
-  if (input.newPassword.length < 4 || input.newPassword.length > 128) {
-    return { error: "Your new password must be 4–128 characters long." };
+  if (input.newPassword.length < 8 || input.newPassword.length > 128) {
+    return { error: "Your new password must be 8–128 characters long." };
   }
 
   const result = await changeAdminAccountPassword(

@@ -1,7 +1,10 @@
 "use client";
 
 import { createPortal } from "react-dom";
+import Link from "next/link";
 import { useDashboardData } from "@/components/dashboard-data/dashboard-data";
+import { formatCalendarDate, formatCurrency } from "@/lib/format";
+import { useDashboardSettings } from "@/components/dashboard-settings/dashboard-settings";
 import { useEffect, useRef, useState, type MouseEvent } from "react";
 import "./recent-orders.css";
 
@@ -31,10 +34,11 @@ const statusClass: Record<OrderStatus, string> = {
 
 export default function RecentOrders() {
   const { data } = useDashboardData();
+  const { settings } = useDashboardSettings();
   const orders: Order[] = data.orders.slice(0, 4).map((order) => ({
     id: order.id, initials: order.initials, customer: order.customer,
-    date: new Intl.DateTimeFormat("en-US", { month: "short", day: "numeric", year: "numeric", timeZone: "UTC" }).format(new Date(`${order.date}T00:00:00Z`)),
-    amount: new Intl.NumberFormat("en-US", { style: "currency", currency: "USD" }).format(order.amount), status: order.status, avatarClass: order.avatarClass,
+    date: formatCalendarDate(order.date),
+    amount: formatCurrency(order.amount, { currency: settings.currency }), status: order.status, avatarClass: order.avatarClass,
   }));
   const [openOrderMenu, setOpenOrderMenu] = useState<OrderMenuPosition | null>(
     null,
@@ -128,9 +132,9 @@ export default function RecentOrders() {
               Keep track of your latest transactions
             </p>
           </div>
-          <button className="button" type="button">
+          <Link className="button" href="/orders">
             View all orders
-          </button>
+          </Link>
         </div>
         <div className="table-scroll recent-orders__table-wrap">
           <table className="data-table recent-orders__table">
@@ -186,6 +190,7 @@ export default function RecentOrders() {
                   </td>
                 </tr>
               ))}
+              {orders.length === 0 && <tr><td className="admin-order-empty" colSpan={6}>No orders yet. Add an order from the admin workspace.</td></tr>}
             </tbody>
           </table>
         </div>

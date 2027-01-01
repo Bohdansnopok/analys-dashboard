@@ -2,10 +2,12 @@
 
 import { startTransition, useEffect, useRef, useState } from "react";
 import { useDashboardData } from "@/components/dashboard-data/dashboard-data";
+import { useDashboardSettings } from "@/components/dashboard-settings/dashboard-settings";
 import {
   type DashboardPeriod,
   useDashboardPeriod,
 } from "@/components/dashboard-period/dashboard-period";
+import { formatCurrency, formatDate as formatIntlDate } from "@/lib/format";
 import "./revenue-chart.css";
 
 export type RevenueDataPoint = {
@@ -168,21 +170,31 @@ function sumBucket(records: RevenueDataPoint[], bucket: DateBucket) {
 }
 
 function formatDate(date: Date, includeYear = false) {
-  return new Intl.DateTimeFormat("en-US", {
+  return formatIntlDate(date, {
     month: "short",
     day: "numeric",
     ...(includeYear ? { year: "numeric" as const } : {}),
-  }).format(date);
+  });
 }
 
 function formatBucketLabel(bucket: DateBucket, granularity: ChartGranularity) {
   if (granularity === "Monthly") {
-    return new Intl.DateTimeFormat("en-US", { month: "short" }).format(bucket.start);
+    return formatIntlDate(bucket.start, { month: "short" });
   }
   if (granularity === "Weekly") {
     return formatDate(bucket.start);
   }
   return formatDate(bucket.start);
+}
+
+function getAxisTickStep(maximum: number) {
+  if (maximum <= 0) return 1;
+
+  const rawStep = maximum / 4;
+  const magnitude = 10 ** Math.floor(Math.log10(rawStep));
+  const normalized = rawStep / magnitude;
+  const niceStep = [1, 2, 2.5, 5, 10].find((step) => step >= normalized) ?? 10;
+  return niceStep * magnitude;
 }
 
 function OrderStatusPanel({ statuses }: { statuses: OrderStatusDatum[] }) {
@@ -286,6 +298,7 @@ export default function RevenueChart({
 }: RevenueChartProps) {
   const { period } = useDashboardPeriod();
   const { data } = useDashboardData();
+  const { settings } = useDashboardSettings();
   const chartRevenueData = revenueData.length ? revenueData : data.revenuePoints;
   const [granularity, setGranularity] = useState<ChartGranularity>("Daily");
   const [browseState, setBrowseState] = useState<{
@@ -370,7 +383,8 @@ export default function RevenueChart({
   const plotHeight = Math.max(1, safeHeight - padding.top - padding.bottom);
   const baseline = padding.top + plotHeight;
   const maximumRevenue = Math.max(...currentValues, ...previousValues, 0);
-  const tickStep = Math.max(1, Math.ceil(maximumRevenue / 4 / 1000)) * 1000;
+  const tickStep = getAxisTickStep(maximumRevenue);
+  const tickFractionDigits = tickStep < 1 ? 2 : tickStep < 10 ? 1 : 0;
   const yAxisMaximum = tickStep * 4;
   const toCoordinates = (values: number[]) =>
     values.map((revenue, index) => ({
@@ -399,11 +413,6 @@ export default function RevenueChart({
   const periodDateLabel = range
     ? `${formatDate(range.start, range.start.getFullYear() !== range.end.getFullYear())} – ${formatDate(range.end, true)}`
     : "Loading date range…";
-  const currency = new Intl.NumberFormat("en-US", {
-    style: "currency",
-    currency: "USD",
-    maximumFractionDigits: 0,
-  });
   const shiftRange = (offset: number) => {
     setBrowseState({ period, offset: Math.min(0, browseOffset + offset) });
   };
@@ -461,9 +470,6 @@ export default function RevenueChart({
                 <option value="Weekly">Weekly</option>
                 <option value="Monthly">Monthly</option>
               </select>
-              <svg aria-hidden="true" viewBox="0 0 12 12">
-                <path d="m3 4.5 3 3 3-3" />
-              </svg>
             </label>
           </div>
         </div>
@@ -495,7 +501,7 @@ export default function RevenueChart({
                   <g key={tickValue}>
                     <line x1={padding.left} y1={y} x2={safeWidth - padding.right} y2={y} />
                     <text x={padding.left - 10} y={y + 4} textAnchor="end">
-                      {tickValue === 0 ? "$0" : currency.format(tickValue)}
+                      {formatCurrency(tickValue, { currency: settings.currency, maximumFractionDigits: tickFractionDigits })}
                     </text>
                   </g>
                 );
@@ -509,14 +515,21 @@ export default function RevenueChart({
               <path className="revenue-chart__line" d={currentLine} />
             )}
             {hasCurrentData && currentCoordinates.length === 1 && firstCurrent && (
-              <circle className="revenue-chart__point" cx={firstCurrent.x} cy={firstCurrent.y} r="5" />
+              <circle className="revenue-chart__point" cx={firstCurrent.x} cy={firstCurrent.y} r="5">
+                <title>{`${formatDate(currentBuckets[0].start, true)}: ${formatCurrency(currentValues[0], { currency: settings.currency, maximumFractionDigits: 2 })}`}</title>
+              </circle>
             )}
             {hasCurrentData && currentCoordinates.length > 1 &&
-              currentCoordinates
-                .filter((_, index) => labelIndexes.includes(index))
-                .map((point, index) => (
-                  <circle className="revenue-chart__point" key={`${point.x}-${index}`} cx={point.x} cy={point.y} r="4" />
-                ))}
+              labelIndexes.map((pointIndex) => {
+                const point = currentCoordinates[pointIndex];
+                const bucket = currentBuckets[pointIndex];
+                if (!point || !bucket) return null;
+                return (
+                  <circle className="revenue-chart__point" key={bucket.key} cx={point.x} cy={point.y} r="4">
+                    <title>{`${formatDate(bucket.start, true)}: ${formatCurrency(currentValues[pointIndex], { currency: settings.currency, maximumFractionDigits: 2 })}`}</title>
+                  </circle>
+                );
+              })}
             <g className="revenue-chart__labels">
               {labelIndexes.map((pointIndex) => {
                 const bucket = currentBuckets[pointIndex];
@@ -545,14 +558,14 @@ export default function RevenueChart({
           {today && !hasCurrentData && (
             <div className="revenue-chart__empty-overlay">
               <strong>No revenue records for this period</strong>
-              <span>Connect sales data to show actual revenue here.</span>
+              <span>Add income records in admin to show revenue here.</span>
             </div>
           )}
         </div>
         <footer className="revenue-chart__footer">
           <span>{periodDateLabel}</span>
           <strong>
-            Period total: {hasCurrentData ? currency.format(currentTotal) : "—"}
+            Period total: {hasCurrentData ? formatCurrency(currentTotal, { currency: settings.currency, maximumFractionDigits: 0 }) : "—"}
           </strong>
           <span>
             {comparison === null

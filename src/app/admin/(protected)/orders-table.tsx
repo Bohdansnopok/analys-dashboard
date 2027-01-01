@@ -2,6 +2,8 @@
 
 import { createPortal } from "react-dom";
 import { useDashboardData, type OrderStatus } from "@/components/dashboard-data/dashboard-data";
+import { formatCalendarDate, formatCurrency } from "@/lib/format";
+import { useDashboardSettings } from "@/components/dashboard-settings/dashboard-settings";
 import { useEffect, useRef, useState, type MouseEvent } from "react";
 
 type OrderMenuPosition = {
@@ -16,19 +18,9 @@ const statusClass: Record<OrderStatus, string> = {
   Pending: "neutral",
 };
 
-const currency = new Intl.NumberFormat("en-US", {
-  style: "currency",
-  currency: "USD",
-});
-const orderDate = new Intl.DateTimeFormat("en-US", {
-  month: "short",
-  day: "numeric",
-  year: "numeric",
-  timeZone: "UTC",
-});
-
 export default function AdminOrderTable() {
   const { data, updateData } = useDashboardData();
+  const { settings } = useDashboardSettings();
   const orders = data.orders;
   const [search, setSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState("All statuses");
@@ -175,7 +167,6 @@ export default function AdminOrderTable() {
             <option>Processing</option>
             <option>Completed</option>
           </select>
-          <svg className="admin-order-select__icon" viewBox="0 0 16 16" aria-hidden="true"><path d="m4 6 4 4 4-4" /></svg>
         </label>
         <label className="admin-order-sort admin-order-select">
           <span className="admin-order-filter-label">Sort orders</span>
@@ -190,7 +181,6 @@ export default function AdminOrderTable() {
             <option>Amount: high to low</option>
             <option>Amount: low to high</option>
           </select>
-          <svg className="admin-order-select__icon" viewBox="0 0 16 16" aria-hidden="true"><path d="m4 6 4 4 4-4" /></svg>
         </label>
       </div>
       <div className="table-scroll admin-order-table-wrap">
@@ -227,8 +217,8 @@ export default function AdminOrderTable() {
                     </span>
                   </span>
                 </td>
-                <td data-label="Date">{orderDate.format(new Date(`${order.date}T00:00:00Z`))}</td>
-                <td className="numeric" data-label="Amount">{currency.format(order.amount)}</td>
+                <td data-label="Date">{formatCalendarDate(order.date)}</td>
+                <td className="numeric" data-label="Amount">{formatCurrency(order.amount, { currency: settings.currency })}</td>
                 <td data-label="Status">
                   <span className={`badge is-${statusClass[order.status]}`}>
                     {order.status}
@@ -306,7 +296,6 @@ export default function AdminOrderTable() {
             <option value={8}>8</option>
             <option value={12}>12</option>
           </select>
-          <svg className="admin-order-select__icon" viewBox="0 0 16 16" aria-hidden="true"><path d="m4 6 4 4 4-4" /></svg>
         </label>
       </div>
       {openOrderMenu &&
@@ -334,7 +323,12 @@ export default function AdminOrderTable() {
               className="admin-order-actions-menu__item is-danger"
               type="button"
               role="menuitem"
-              onClick={() => { updateData((current) => ({ ...current, orders: current.orders.filter((order) => order.id !== openOrderMenu.orderId) })); setOpenOrderMenu(null); }}
+              onClick={() => {
+                if (window.confirm(`Delete order ${openOrderMenu.orderId}?`)) {
+                  updateData((current) => ({ ...current, orders: current.orders.filter((order) => order.id !== openOrderMenu.orderId) }));
+                }
+                setOpenOrderMenu(null);
+              }}
             >
               Delete order
             </button>

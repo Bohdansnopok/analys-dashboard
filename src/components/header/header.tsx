@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { usePathname } from "next/navigation";
 import { logoutAdmin } from "@/app/admin/actions";
+import { useDashboardData } from "@/components/dashboard-data/dashboard-data";
 import {
   DASHBOARD_PERIODS,
   useDashboardPeriod,
@@ -48,9 +49,37 @@ export default function Header() {
   const [openMenu, setOpenMenu] = useState<"range" | "export" | null>(null);
   const actionsRef = useRef<HTMLDivElement>(null);
   const { period, setPeriod } = useDashboardPeriod();
+  const { data } = useDashboardData();
   const pathname = usePathname();
   const currentPage = pageCopy[pathname] ?? pageCopy["/"];
   const isAdminRoute = pathname.startsWith("/admin");
+
+  function exportCsv() {
+    const rows: string[][] = [
+      ["Type", "Date", "Reference", "Customer or category", "Status", "Amount", "Details"],
+      ...data.orders.map((order) => ["Order", order.date, order.id, order.customer, order.status, String(order.amount), order.email]),
+      ...data.incomeRecords.map((record) => ["Income", record.date, record.id, record.category, "", String(record.amount), [record.payee, record.paymentMethod, record.details].filter(Boolean).join(" · ")]),
+      ...data.expenseRecords.map((record) => ["Expense", record.date, record.id, record.category, "", String(record.amount), [record.payee, record.paymentMethod, record.details].filter(Boolean).join(" · ")]),
+    ];
+    const csv = rows.map((row) => row.map((cell) => {
+      const safeCell = /^[=+@\-\t\r]/.test(cell) ? `'${cell}` : cell;
+      return `"${safeCell.replaceAll('"', '""')}"`;
+    }).join(",")).join("\r\n");
+    const url = URL.createObjectURL(new Blob([`\uFEFF${csv}`], { type: "text/csv;charset=utf-8" }));
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = `metricflow-report-${new Date().toISOString().slice(0, 10)}.csv`;
+    document.body.append(link);
+    link.click();
+    link.remove();
+    window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+    setOpenMenu(null);
+  }
+
+  function exportPdf() {
+    setOpenMenu(null);
+    window.setTimeout(() => window.print(), 0);
+  }
 
   useEffect(() => {
     if (!openMenu) return;
@@ -162,7 +191,7 @@ export default function Header() {
                     className="header__dropdown-item"
                     type="button"
                     role="menuitem"
-                    onClick={() => setOpenMenu(null)}
+                    onClick={exportCsv}
                   >
                     Export as CSV
                   </button>
@@ -170,7 +199,7 @@ export default function Header() {
                     className="header__dropdown-item"
                     type="button"
                     role="menuitem"
-                    onClick={() => setOpenMenu(null)}
+                    onClick={exportPdf}
                   >
                     Export as PDF
                   </button>
@@ -178,9 +207,9 @@ export default function Header() {
               )}
             </div>
           </>}
-          {!isAdminRoute && <form action={logoutAdmin}>
+          <form action={logoutAdmin}>
             <button className="button header__logout" type="submit">Sign out</button>
-          </form>}
+          </form>
         </div>
       </div>
     </header>
