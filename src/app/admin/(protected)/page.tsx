@@ -794,7 +794,7 @@ export default function AdminPage() {
           </article>
           <article className="panel admin-notes__list">
             <div className="admin-data-card__heading"><div><h4>Recent notes</h4><p>Notes attached to saved records.</p></div><span className="admin-order-count">{data.notes.length} notes</span></div>
-            {data.notes.map((note) => <div className="admin-note" key={note.id}><div className="admin-note__meta"><span className="badge is-neutral">{note.recordType} · {note.relatedRecord}</span><span>{formatDate(note.createdAt, { dateStyle: "medium" })}</span></div><p>{note.body}</p><span className="admin-note__author">Added by @{note.createdBy}</span><button className="button admin-data-row-action" type="button" onClick={() => updateData((current) => ({ ...current, notes: current.notes.filter((item) => item.id !== note.id) }))}>Remove</button></div>)}
+            {data.notes.map((note) => <div className="admin-note" key={note.id}><div className="admin-note__meta"><span className="badge is-neutral">{note.recordType} · {note.relatedRecord}</span><span>{formatDate(note.createdAt, { dateStyle: "medium", timeZone: settings.timeZone })}</span></div><p>{note.body}</p><span className="admin-note__author">Added by @{note.createdBy}</span><button className="button admin-data-row-action" type="button" onClick={() => updateData((current) => ({ ...current, notes: current.notes.filter((item) => item.id !== note.id) }))}>Remove</button></div>)}
           </article>
         </div>
       </section>

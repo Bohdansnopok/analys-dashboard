@@ -9,10 +9,24 @@ export type DashboardNotification = {
   date: string;
 };
 
-function dateIsInLastSevenDays(value: string, today: Date) {
+function dateIsInLastSevenDays(value: string, todayUtc: number) {
   const timestamp = Date.parse(`${value}T00:00:00Z`);
-  const todayUtc = Date.UTC(today.getUTCFullYear(), today.getUTCMonth(), today.getUTCDate());
   return Number.isFinite(timestamp) && timestamp >= todayUtc - 6 * 86_400_000 && timestamp <= todayUtc;
+}
+
+function getWorkspaceDate(now: Date, timeZone: string) {
+  try {
+    const values = new Intl.DateTimeFormat("en-CA", {
+      timeZone,
+      year: "numeric",
+      month: "2-digit",
+      day: "2-digit",
+    }).formatToParts(now);
+    const read = (type: string) => values.find((part) => part.type === type)?.value ?? "";
+    return `${read("year")}-${read("month")}-${read("day")}`;
+  } catch {
+    return now.toISOString().slice(0, 10);
+  }
 }
 
 export function buildDashboardNotifications(
@@ -20,7 +34,8 @@ export function buildDashboardNotifications(
   settings: DashboardSettings,
   now = new Date(),
 ): DashboardNotification[] {
-  const today = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate()));
+  const todayDate = getWorkspaceDate(now, settings.timeZone);
+  const todayUtc = Date.parse(`${todayDate}T00:00:00Z`);
   const notifications: DashboardNotification[] = [];
 
   if (settings.orderUpdates) {
@@ -49,11 +64,11 @@ export function buildDashboardNotifications(
   }
 
   if (settings.weeklySummary) {
-    const weeklyOrders = data.orders.filter((order) => dateIsInLastSevenDays(order.date, today));
+    const weeklyOrders = data.orders.filter((order) => dateIsInLastSevenDays(order.date, todayUtc));
     const weeklyIncome = data.incomeRecords
-      .filter((record) => dateIsInLastSevenDays(record.date, today))
+      .filter((record) => dateIsInLastSevenDays(record.date, todayUtc))
       .reduce((total, record) => total + record.amount, 0);
-    const weekStart = new Date(today.getTime() - 6 * 86_400_000).toISOString().slice(0, 10);
+    const weekStart = new Date(todayUtc - 6 * 86_400_000).toISOString().slice(0, 10);
     notifications.push({
       id: `weekly-${weekStart}`,
       title: "Weekly performance summary",

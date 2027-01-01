@@ -14,10 +14,11 @@ export default function Sidebar() {
   const pathname = usePathname();
   const { settings, updateSettings } = useDashboardSettings();
   const accountContext = useOptionalAccountProfile();
-  const profileName = accountContext?.profile.username ?? settings.profileName;
+  const profileName = settings.profileName.trim() || accountContext?.profile.username || "Workspace owner";
   const profileEmail = accountContext ? accountContext.profile.email ?? "" : settings.profileEmail;
   const profileRole = settings.profileRole;
-  const [draftName, setDraftName] = useState(profileName);
+  const [draftFullName, setDraftFullName] = useState(settings.profileName);
+  const [draftUsername, setDraftUsername] = useState(accountContext?.profile.username ?? "");
   const [draftRole, setDraftRole] = useState(profileRole);
   const [draftEmail, setDraftEmail] = useState(profileEmail);
   const [draftPhone, setDraftPhone] = useState(settings.profilePhone);
@@ -65,7 +66,8 @@ export default function Sidebar() {
   }, [pathname]);
 
   function openProfileEditor() {
-    setDraftName(profileName);
+    setDraftFullName(settings.profileName);
+    setDraftUsername(accountContext?.profile.username ?? profileName);
     setDraftRole(profileRole);
     setDraftEmail(profileEmail);
     setDraftPhone(settings.profilePhone);
@@ -76,7 +78,8 @@ export default function Sidebar() {
 
   async function saveProfile(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    const username = draftName.trim();
+    const username = draftUsername.trim();
+    const fullName = draftFullName.trim();
     const email = draftEmail.trim();
     if (accountContext) {
       const result = await updateAccountProfile({ username, email });
@@ -85,9 +88,9 @@ export default function Sidebar() {
         return;
       }
       accountContext.setProfile(result.profile);
-      updateSettings({ profileName: username, profileRole: draftRole.trim() || profileRole, profileEmail: email, profilePhone: draftPhone.trim() });
+      updateSettings({ profileName: fullName, profileRole: draftRole.trim() || profileRole, profileEmail: email, profilePhone: draftPhone.trim() });
     } else {
-      updateSettings({ profileName: username || profileName, profileRole: draftRole.trim() || profileRole, profileEmail: email || settings.profileEmail, profilePhone: draftPhone.trim() });
+      updateSettings({ profileName: fullName, profileRole: draftRole.trim() || profileRole, profileEmail: email || settings.profileEmail, profilePhone: draftPhone.trim() });
     }
     setProfileEditorOpen(false);
   }
@@ -199,7 +202,7 @@ export default function Sidebar() {
             <div className="sidebar__profile__info">
               <strong className="sidebar__profile__name">{profileName}</strong>
               <span className="sidebar__profile__role">{profileRole}</span>
-              <span className="sidebar__profile__workspace">{settings.workspaceName}</span>
+              <span className="sidebar__profile__workspace">{settings.workspaceName || "Workspace"}</span>
             </div>
             <button
               className="sidebar__profile__menu"
@@ -240,15 +243,24 @@ export default function Sidebar() {
               onSubmit={saveProfile}
             >
               <label className="sidebar__profile-editor-field">
-                <span>Username</span>
+                <span>Full name</span>
                 <input
                   className="field"
                   autoFocus
-                  value={draftName}
+                  value={draftFullName}
+                  maxLength={120}
+                  onChange={(event) => setDraftFullName(event.target.value)}
+                />
+              </label>
+              <label className="sidebar__profile-editor-field">
+                <span>Username</span>
+                <input
+                  className="field"
+                  value={draftUsername}
                   minLength={3}
                   maxLength={32}
                   required
-                  onChange={(event) => setDraftName(event.target.value)}
+                  onChange={(event) => setDraftUsername(event.target.value)}
                 />
               </label>
               <label className="sidebar__profile-editor-field">
