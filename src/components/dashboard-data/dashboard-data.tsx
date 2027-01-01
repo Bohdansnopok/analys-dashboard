@@ -22,7 +22,11 @@ export type ProductRecord = {
   units: number;
   revenue: number;
   change: string;
+  price?: number;
+  stock?: number;
+  description?: string;
 };
+export type CustomerRecord = { id: string; name: string; email: string; phone: string; company: string };
 
 export type RevenueSourceRecord = { id: string; name: string; amount: number };
 export type ExpenseCategoryRecord = { id: string; name: string; amount: number };
@@ -63,6 +67,7 @@ export type DashboardData = {
     netIncome: number;
   };
   products: ProductRecord[];
+  customers: CustomerRecord[];
   revenueSources: RevenueSourceRecord[];
   expenses: ExpenseCategoryRecord[];
   revenuePoints: RevenuePoint[];
@@ -80,6 +85,7 @@ export const defaultDashboardData: DashboardData = {
     { name: "Insulated bottle", category: "Accessories", sku: "BT-310", units: 192, revenue: 5760, change: "−2.3%" },
     { name: "Canvas weekend tote", category: "Bags", sku: "BG-022", units: 168, revenue: 5040, change: "+6.1%" },
   ],
+  customers: [],
   revenueSources: [
     { id: "source-online", name: "Online store", amount: 0 },
     { id: "source-marketplace", name: "Marketplace", amount: 0 },
@@ -160,6 +166,7 @@ function mergeStoredData(value: unknown): DashboardData {
     ...defaultDashboardData,
     ...stored,
     products: Array.isArray(stored.products) ? stored.products : defaultDashboardData.products,
+    customers: Array.isArray(stored.customers) ? stored.customers : [],
     revenueSources: (() => {
       const existing = Array.isArray(stored.revenueSources) ? stored.revenueSources : defaultDashboardData.revenueSources;
       const sources = existing.map((source) => ({ ...source, amount: 0 }));
