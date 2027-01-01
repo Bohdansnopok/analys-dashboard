@@ -95,6 +95,7 @@ export const defaultDashboardData: DashboardData = {
   products: [],
   customers: [],
   revenueSources: [
+    { id: "source-orders", name: "Orders", amount: 0 },
     { id: "source-online", name: "Online store", amount: 0 },
     { id: "source-marketplace", name: "Marketplace", amount: 0 },
     { id: "source-retail", name: "Retail / in person", amount: 0 },
@@ -131,8 +132,25 @@ function mergeStoredData(value: unknown): DashboardData {
   const storedExpenseRecords = Array.isArray(stored.expenseRecords)
     ? stored.expenseRecords
     : [];
-  const incomeRecords = storedIncomeRecords;
+  const incomeRecords = storedIncomeRecords.map((record) =>
+    record.id.startsWith("order-income-") ? { ...record, category: "Orders" } : record,
+  );
   const expenseRecords = storedExpenseRecords;
+  const storedOrders = Array.isArray(stored.orders) ? stored.orders : [];
+  const products = (Array.isArray(stored.products) ? stored.products : []).map((product) => {
+    const completedItems = storedOrders
+      .filter((order) => order.status === "Completed")
+      .flatMap((order) => order.items ?? [])
+      .filter((item) => item.sku === product.sku);
+    return {
+      ...product,
+      units: completedItems.reduce((total, item) => total + item.quantity, 0),
+      revenue: completedItems.reduce(
+        (total, item) => total + item.quantity * item.unitPrice,
+        0,
+      ),
+    };
+  });
 
   const storedExpenses = Array.isArray(stored.expenses)
     ? stored.expenses
@@ -157,7 +175,7 @@ function mergeStoredData(value: unknown): DashboardData {
   return {
     ...defaultDashboardData,
     ...stored,
-    products: Array.isArray(stored.products) ? stored.products : defaultDashboardData.products,
+    products,
     customers: Array.isArray(stored.customers) ? stored.customers : [],
     revenueSources: (() => {
       const existing = Array.isArray(stored.revenueSources) ? stored.revenueSources : defaultDashboardData.revenueSources;
@@ -166,6 +184,9 @@ function mergeStoredData(value: unknown): DashboardData {
         const source = sources.find((item) => item.name === record.category);
         if (source) source.amount += record.amount;
         else sources.push({ id: `income-${record.id}`, name: record.category, amount: record.amount });
+      }
+      if (!sources.some((source) => source.name === "Orders")) {
+        sources.unshift({ id: "source-orders", name: "Orders", amount: 0 });
       }
       return sources;
     })(),
@@ -188,7 +209,7 @@ function mergeStoredData(value: unknown): DashboardData {
       };
     })(),
     notes: Array.isArray(stored.notes) ? stored.notes : defaultDashboardData.notes,
-    orders: Array.isArray(stored.orders) ? stored.orders : defaultDashboardData.orders,
+    orders: storedOrders,
     readNotificationIds: Array.isArray(stored.readNotificationIds) ? stored.readNotificationIds : [],
   };
 }

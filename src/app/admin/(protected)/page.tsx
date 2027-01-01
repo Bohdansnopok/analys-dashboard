@@ -12,7 +12,8 @@ import {
 } from "@/components/dashboard-data/dashboard-data";
 import { useEffect, useState, type FormEvent } from "react";
 import {
-  applyOrderInventoryChange,
+  applyOrderSalesChange,
+  applyOrderStockChange,
   changeExpenseTotals,
   changeIncomeTotals,
   deleteOrderWithRelations,
@@ -214,17 +215,21 @@ export default function AdminPage() {
         ? current.orders.find((item) => item.id === editingOrderId)
         : undefined;
       const syncedIncome = syncOrderIncome(current, previousOrder, order);
-      const products = previousOrder
-        ? applyOrderInventoryChange(current.products, previousOrder, 1)
-        : current.products;
-      const updatedProducts = applyOrderInventoryChange(products, order, -1);
+      let products = previousOrder
+        ? applyOrderStockChange(syncedIncome.data.products, previousOrder, 1)
+        : syncedIncome.data.products;
+      if (previousOrder) {
+        products = applyOrderSalesChange(products, previousOrder, -1);
+      }
+      products = applyOrderStockChange(products, order, -1);
+      products = applyOrderSalesChange(products, order, 1);
       const existingCustomer = current.customers.find((item) => item.email.toLowerCase() === order.email.toLowerCase());
       const customerRecord: CustomerRecord = existingCustomer
         ? { ...existingCustomer, name: customer }
         : { id: crypto.randomUUID(), name: customer, email: order.email, phone: "", company: "" };
       return {
         ...syncedIncome.data,
-        products: updatedProducts,
+        products,
         customers: existingCustomer
           ? current.customers.map((item) => item.id === existingCustomer.id ? customerRecord : item)
           : [...current.customers, customerRecord],
