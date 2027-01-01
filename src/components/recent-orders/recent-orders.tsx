@@ -36,7 +36,10 @@ const statusClass: Record<OrderStatus, string> = {
 export default function RecentOrders() {
   const { data } = useDashboardData();
   const { settings } = useDashboardSettings();
-  const orders: Order[] = data.orders.slice(0, 4).map((order) => ({
+  const orders: Order[] = [...data.orders]
+    .sort((first, second) => second.date.localeCompare(first.date))
+    .slice(0, 4)
+    .map((order) => ({
     id: order.id, initials: order.initials, customer: order.customer,
     date: formatCalendarDate(order.date),
     amount: formatCurrency(order.amount, { currency: settings.currency }), status: order.status, avatarClass: order.avatarClass, items: order.items,
