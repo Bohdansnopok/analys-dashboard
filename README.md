@@ -6,7 +6,7 @@ MetricFlow is a Next.js dashboard for account-based business analytics. Account 
 
 1. Copy `.env.example` to `.env.local`.
 2. Set `ADMIN_SESSION_SECRET` to a unique random secret of at least 32 characters. Generate one with `openssl rand -base64 32`.
-3. Install dependencies with `npm install`.
+3. Use Node.js 20.9 or newer and install dependencies with `npm ci`.
 4. Start the app with `npm run dev` and open `http://localhost:3000`.
 
 Create an account at `/register`, then sign in at `/login`. New accounts require passwords of at least 8 characters; existing accounts can still sign in and then choose a longer password. Passwords are stored as scrypt hashes. Login and signup attempts are rate limited. The analytics workspace and `/admin` require a signed-in account.
@@ -19,9 +19,22 @@ Workspace data is stored as account-scoped JSON documents in SQLite. CSV export 
 
 The dashboard includes persisted in-app notifications for order updates, low stock, and a rolling 7-day summary. Each account can choose its alert types and low-stock threshold in Settings.
 
+## Production container
+
+The repository includes a standalone Docker image and Compose file. Start one server instance with a persistent named volume for SQLite:
+
+```bash
+export ADMIN_SESSION_SECRET="$(openssl rand -base64 32)"
+docker compose up --build -d
+```
+
+Check readiness at `http://localhost:3000/api/health`. The health check verifies that the session secret is configured and SQLite can be opened. Keep the `metricflow-data` volume when replacing the container, and back it up before upgrades. Run one app instance while using SQLite; use a shared database service before scaling to multiple instances.
+
 ## Commands
 
 - `npm run dev` — start the development server
 - `npm run lint` — run ESLint
+- `npm run typecheck` — run the TypeScript compiler
+- `npm run check` — run lint and type checks
 - `npm run build` — create a production build
 - `npm run start` — serve the production build

@@ -1,0 +1,15 @@
+services:
+  app:
+    build: .
+    ports:
+      - "3000:3000"
+    environment:
+      ADMIN_SESSION_SECRET: ${ADMIN_SESSION_SECRET:?Set ADMIN_SESSION_SECRET before starting}
+      ADMIN_DATABASE_PATH: /app/data/admin.sqlite
+      NODE_ENV: production
+    volumes:
+      - metricflow-data:/app/data
+    restart: unless-stopped
+
+volumes:
+  metricflow-data:
