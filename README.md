@@ -6,7 +6,7 @@ MetricFlow is a Next.js dashboard for account-based business analytics. Account 
 
 1. Copy `.env.example` to `.env.local`.
 2. Set `ADMIN_SESSION_SECRET` to a unique random secret of at least 32 characters. Generate one with `openssl rand -base64 32`.
-3. Use Node.js 20.9 or newer and install dependencies with `npm ci`.
+3. Use Node.js 22.11 or newer and install dependencies with `npm ci`.
 4. Start the app with `npm run dev` and open `http://localhost:3000`.
 
 Create an account at `/register`, then sign in at `/login`. New accounts require passwords of at least 8 characters; existing accounts can still sign in and then choose a longer password. Passwords are stored as scrypt hashes. Login and signup attempts are rate limited. The analytics workspace and `/admin` require a signed-in account.
