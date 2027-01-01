@@ -1,3 +1,4 @@
+/* eslint-disable @next/next/no-img-element */
 "use client";
 
 import {
@@ -21,6 +22,7 @@ import {
 } from "@/lib/dashboard-transactions";
 import { formatCalendarDate, formatCurrency, formatDate } from "@/lib/format";
 import { useDashboardSettings } from "@/components/dashboard-settings/dashboard-settings";
+import { resizeAvatar } from "@/lib/avatar";
 import AdminOrderTable from "./orders-table";
 import "../admin.css";
 
@@ -86,6 +88,7 @@ export default function AdminPage() {
   const [customerEmail, setCustomerEmail] = useState("");
   const [customerPhone, setCustomerPhone] = useState("");
   const [customerCompany, setCustomerCompany] = useState("");
+  const [customerAvatar, setCustomerAvatar] = useState("");
   const [editingCustomerId, setEditingCustomerId] = useState<string | null>(null);
   const [catalogError, setCatalogError] = useState("");
   const [orderError, setOrderError] = useState("");
@@ -335,7 +338,7 @@ export default function AdminPage() {
 
   function resetCustomerForm() {
     setCustomerName(""); setCustomerEmail(""); setCustomerPhone(""); setCustomerCompany("");
-    setEditingCustomerId(null); setCatalogError("");
+    setCustomerAvatar(""); setEditingCustomerId(null); setCatalogError("");
   }
 
   function saveCustomer(event: FormEvent<HTMLFormElement>) {
@@ -353,7 +356,7 @@ export default function AdminPage() {
     }
     const customer: CustomerRecord = {
       id: editingCustomerId ?? crypto.randomUUID(), name, email,
-      phone: customerPhone.trim(), company: customerCompany.trim(),
+      phone: customerPhone.trim(), company: customerCompany.trim(), avatarDataUrl: customerAvatar,
     };
     const previousCustomer = customers.find((item) => item.id === customer.id);
     updateData((current) => ({
@@ -375,7 +378,7 @@ export default function AdminPage() {
   function editCustomer(customer: CustomerRecord) {
     setEditingCustomerId(customer.id);
     setCustomerName(customer.name); setCustomerEmail(customer.email);
-    setCustomerPhone(customer.phone); setCustomerCompany(customer.company); setCatalogError("");
+    setCustomerPhone(customer.phone); setCustomerCompany(customer.company); setCustomerAvatar(customer.avatarDataUrl ?? ""); setCatalogError("");
     document.getElementById("customer-record-title")?.scrollIntoView({ behavior: "smooth", block: "center" });
   }
 
@@ -780,6 +783,33 @@ export default function AdminPage() {
           <label className="admin-order-field"><span>Email <b>*</b></span><input className="field" type="email" value={customerEmail} onChange={(event) => setCustomerEmail(event.target.value)} maxLength={254} required /></label>
           <label className="admin-order-field"><span>Phone</span><input className="field" type="tel" value={customerPhone} onChange={(event) => setCustomerPhone(event.target.value)} maxLength={40} /></label>
           <label className="admin-order-field"><span>Company</span><input className="field" value={customerCompany} onChange={(event) => setCustomerCompany(event.target.value)} maxLength={120} /></label>
+          <div className="admin-order-field admin-customer-avatar-field">
+            <span>Avatar</span>
+            <label className="admin-customer-avatar-picker">
+              {customerAvatar ? (
+                <img src={customerAvatar} alt="Customer avatar preview" />
+              ) : (
+                <span>{customerName.trim().slice(0, 2).toUpperCase() || "C"}</span>
+              )}
+              <span>{customerAvatar ? "Change photo" : "Choose photo"}</span>
+              <input
+                type="file"
+                accept="image/png,image/jpeg,image/webp"
+                onChange={async (event) => {
+                  const file = event.target.files?.[0];
+                  if (!file) return;
+                  try {
+                    setCustomerAvatar(await resizeAvatar(file));
+                    setCatalogError("");
+                  } catch (error) {
+                    setCatalogError(error instanceof Error ? error.message : "Could not process this image.");
+                  } finally {
+                    event.target.value = "";
+                  }
+                }}
+              />
+            </label>
+          </div>
           {catalogError && <p className="admin-form-error" role="alert">{catalogError}</p>}
           <div className="admin-order-form__actions">{editingCustomerId && <button className="button" type="button" onClick={resetCustomerForm}>Cancel edit</button>}<button className="button" type="reset" onClick={resetCustomerForm}>Clear form</button><button className="button is-primary" type="submit">{editingCustomerId ? "Save customer" : "Add customer"}</button></div>
         </form>
@@ -787,7 +817,7 @@ export default function AdminPage() {
           <table className="data-table admin-data-table admin-customer-table">
             <thead><tr><th>Customer</th><th>Email</th><th>Phone</th><th>Company</th><th>Orders</th><th>Lifetime value</th><th>Actions</th></tr></thead>
             <tbody>{customers.map((customer) => (
-              <tr key={customer.email}><td data-label="Customer"><strong>{customer.name}</strong></td><td data-label="Email">{customer.email}</td><td data-label="Phone">{customer.phone || "—"}</td><td data-label="Company">{customer.company || "—"}</td><td data-label="Orders">{customer.orderCount}</td><td className="numeric" data-label="Lifetime value">{currency(customer.totalSpent)}</td><td data-label="Actions"><div className="admin-record-actions"><button className="button admin-data-row-action" type="button" onClick={() => editCustomer(customer)}>Edit</button><button className="button admin-data-row-action" type="button" disabled={customer.orderCount > 0} title={customer.orderCount > 0 ? "Customers with orders are kept in order history" : undefined} onClick={() => removeCustomer(customer)}>Delete</button></div></td></tr>
+              <tr key={customer.email}><td data-label="Customer"><span className="admin-customer-identity">{customer.avatarDataUrl ? <img src={customer.avatarDataUrl} alt="" /> : <span className="avatar" aria-hidden="true">{customer.name.slice(0, 2).toUpperCase()}</span>}<strong>{customer.name}</strong></span></td><td data-label="Email">{customer.email}</td><td data-label="Phone">{customer.phone || "—"}</td><td data-label="Company">{customer.company || "—"}</td><td data-label="Orders">{customer.orderCount}</td><td className="numeric" data-label="Lifetime value">{currency(customer.totalSpent)}</td><td data-label="Actions"><div className="admin-record-actions"><button className="button admin-data-row-action" type="button" onClick={() => editCustomer(customer)}>Edit</button><button className="button admin-data-row-action" type="button" disabled={customer.orderCount > 0} title={customer.orderCount > 0 ? "Customers with orders are kept in order history" : undefined} onClick={() => removeCustomer(customer)}>Delete</button></div></td></tr>
             ))}{customers.length === 0 && <tr><td colSpan={7}>No customers yet.</td></tr>}</tbody>
           </table>
         </div>

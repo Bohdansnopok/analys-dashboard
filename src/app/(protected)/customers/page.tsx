@@ -1,3 +1,4 @@
+/* eslint-disable @next/next/no-img-element */
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
@@ -164,7 +165,11 @@ export default function CustomersPage() {
                   <tr key={customer.id}>
                     <td data-label="Customer">
                       <span className="customers__identity">
-                        <span className="avatar" aria-hidden="true">{initials || "C"}</span>
+                        {customer.avatarDataUrl ? (
+                          <img className="customers__avatar" src={customer.avatarDataUrl} alt={`${customer.name} avatar`} />
+                        ) : (
+                          <span className="avatar" aria-hidden="true">{initials || "C"}</span>
+                        )}
                         <span>
                           <strong>{customer.name}</strong>
                           <small>{customer.email || "No email"}</small>

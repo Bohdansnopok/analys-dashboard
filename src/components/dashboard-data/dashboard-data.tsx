@@ -25,7 +25,7 @@ export type ProductRecord = {
   stock?: number;
   description?: string;
 };
-export type CustomerRecord = { id: string; name: string; email: string; phone: string; company: string };
+export type CustomerRecord = { id: string; name: string; email: string; phone: string; company: string; avatarDataUrl?: string };
 
 export type RevenueSourceRecord = { id: string; name: string; amount: number };
 export type ExpenseCategoryRecord = { id: string; name: string; amount: number };

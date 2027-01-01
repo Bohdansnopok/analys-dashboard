@@ -1,3 +1,4 @@
+/* eslint-disable @next/next/no-img-element */
 "use client";
 
 import { startTransition, useEffect, useState, type FormEvent } from "react";
@@ -7,6 +8,7 @@ import {
 } from "@/components/dashboard-settings/dashboard-settings";
 import { useAccountProfile } from "@/components/account-profile/account-profile";
 import { changeAccountPassword, updateAccountProfile } from "@/app/admin/actions";
+import { resizeAvatar } from "@/lib/avatar";
 import "./settings.css";
 
 type ToggleKey = "orderUpdates" | "lowInventoryAlerts" | "weeklySummary";
@@ -49,6 +51,7 @@ export default function SettingsPage() {
   const [newPassword, setNewPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
   const [passwordPending, setPasswordPending] = useState(false);
+  const [avatarError, setAvatarError] = useState("");
 
   useEffect(() => {
     startTransition(() => setDraft(settings));
@@ -125,10 +128,35 @@ export default function SettingsPage() {
             <h2 id="settings-profile-title">Profile information</h2>
             <p>Personal details associated with your account</p>
           </div>
-          <span className="settings__avatar" aria-hidden="true">
-            {accountUsername.slice(0, 2).toUpperCase()}
-          </span>
+          <label className="settings__avatar-picker">
+            {draft.profileAvatarDataUrl ? (
+              <img className="settings__avatar" src={draft.profileAvatarDataUrl} alt="Profile avatar" />
+            ) : (
+              <span className="settings__avatar" aria-hidden="true">
+                {accountUsername.slice(0, 2).toUpperCase()}
+              </span>
+            )}
+            <span>Change photo</span>
+            <input
+              type="file"
+              accept="image/png,image/jpeg,image/webp"
+              onChange={async (event) => {
+                const file = event.target.files?.[0];
+                if (!file) return;
+                setAvatarError("");
+                try {
+                  const avatarDataUrl = await resizeAvatar(file);
+                  updateDraft("profileAvatarDataUrl", avatarDataUrl);
+                } catch (error) {
+                  setAvatarError(error instanceof Error ? error.message : "Could not process this image.");
+                } finally {
+                  event.target.value = "";
+                }
+              }}
+            />
+          </label>
         </div>
+        {avatarError && <p className="settings__error" role="alert">{avatarError}</p>}
         <div className="settings__form-grid">
           <label className="settings__field">
             <span>Full name</span>

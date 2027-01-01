@@ -1,3 +1,4 @@
+/* eslint-disable @next/next/no-img-element */
 "use client";
 
 import { startTransition, useEffect, useRef, useState } from "react";
@@ -7,6 +8,7 @@ import { usePathname } from "next/navigation";
 import { useDashboardSettings } from "@/components/dashboard-settings/dashboard-settings";
 import { useOptionalAccountProfile } from "@/components/account-profile/account-profile";
 import { updateAccountProfile } from "@/app/admin/actions";
+import { resizeAvatar } from "@/lib/avatar";
 import "./sidebar.css";
 import logo from "../../../public/logo.svg";
 
@@ -22,6 +24,7 @@ export default function Sidebar() {
   const [draftRole, setDraftRole] = useState(profileRole);
   const [draftEmail, setDraftEmail] = useState(profileEmail);
   const [draftPhone, setDraftPhone] = useState(settings.profilePhone);
+  const [draftAvatar, setDraftAvatar] = useState(settings.profileAvatarDataUrl);
   const [profileError, setProfileError] = useState("");
   const [profileMenuOpen, setProfileMenuOpen] = useState(false);
   const [profileEditorOpen, setProfileEditorOpen] = useState(false);
@@ -71,6 +74,7 @@ export default function Sidebar() {
     setDraftRole(profileRole);
     setDraftEmail(profileEmail);
     setDraftPhone(settings.profilePhone);
+    setDraftAvatar(settings.profileAvatarDataUrl);
     setProfileError("");
     setProfileMenuOpen(false);
     setProfileEditorOpen(true);
@@ -88,9 +92,9 @@ export default function Sidebar() {
         return;
       }
       accountContext.setProfile(result.profile);
-      updateSettings({ profileName: fullName, profileRole: draftRole.trim() || profileRole, profileEmail: email, profilePhone: draftPhone.trim() });
+      updateSettings({ profileName: fullName, profileRole: draftRole.trim() || profileRole, profileEmail: email, profilePhone: draftPhone.trim(), profileAvatarDataUrl: draftAvatar });
     } else {
-      updateSettings({ profileName: fullName, profileRole: draftRole.trim() || profileRole, profileEmail: email || settings.profileEmail, profilePhone: draftPhone.trim() });
+      updateSettings({ profileName: fullName, profileRole: draftRole.trim() || profileRole, profileEmail: email || settings.profileEmail, profilePhone: draftPhone.trim(), profileAvatarDataUrl: draftAvatar });
     }
     setProfileEditorOpen(false);
   }
@@ -205,9 +209,13 @@ export default function Sidebar() {
             </div>
           )}
           <div className="sidebar__profile">
-            <div className="sidebar__profile__avatar" aria-hidden="true">
-              {initials}
-            </div>
+            {settings.profileAvatarDataUrl ? (
+              <img className="sidebar__profile__avatar" src={settings.profileAvatarDataUrl} alt={`${profileName} avatar`} />
+            ) : (
+              <div className="sidebar__profile__avatar" aria-hidden="true">
+                {initials}
+              </div>
+            )}
             <div className="sidebar__profile__info">
               <strong className="sidebar__profile__name">{profileName}</strong>
               <span className="sidebar__profile__role">{profileRole}</span>
@@ -251,6 +259,30 @@ export default function Sidebar() {
               className="sidebar__profile-editor-form"
               onSubmit={saveProfile}
             >
+              <label className="sidebar__profile-editor-avatar">
+                {draftAvatar ? (
+                  <img src={draftAvatar} alt="Profile avatar preview" />
+                ) : (
+                  <span>{initials}</span>
+                )}
+                <span>Change photo</span>
+                <input
+                  type="file"
+                  accept="image/png,image/jpeg,image/webp"
+                  onChange={async (event) => {
+                    const file = event.target.files?.[0];
+                    if (!file) return;
+                    try {
+                      setDraftAvatar(await resizeAvatar(file));
+                      setProfileError("");
+                    } catch (error) {
+                      setProfileError(error instanceof Error ? error.message : "Could not process this image.");
+                    } finally {
+                      event.target.value = "";
+                    }
+                  }}
+                />
+              </label>
               <label className="sidebar__profile-editor-field">
                 <span>Full name</span>
                 <input

@@ -5,6 +5,7 @@ import { saveWorkspaceSection } from "@/app/admin/actions";
 
 export type DashboardSettings = {
   profileName: string;
+  profileAvatarDataUrl: string;
   profileRole: string;
   profileEmail: string;
   profilePhone: string;
@@ -20,6 +21,7 @@ export type DashboardSettings = {
 
 export const defaultDashboardSettings: DashboardSettings = {
   profileName: "",
+  profileAvatarDataUrl: "",
   profileRole: "Business owner",
   profileEmail: "",
   profilePhone: "",

@@ -408,6 +408,56 @@
   gap: 8px;
 }
 
+.admin-customer-avatar-field {
+  min-width: 0;
+}
+
+.admin-customer-avatar-picker {
+  display: grid;
+  width: fit-content;
+  justify-items: center;
+  gap: 5px;
+  color: var(--color-primary);
+  cursor: pointer;
+  font-size: 10px;
+  font-weight: 600;
+}
+
+.admin-customer-avatar-picker img,
+.admin-customer-avatar-picker > span:first-child {
+  display: grid;
+  width: 72px;
+  height: 72px;
+  place-items: center;
+  border-radius: 50%;
+  background: var(--color-primary-soft);
+  color: var(--color-primary);
+  font-size: 18px;
+  object-fit: cover;
+}
+
+.admin-customer-avatar-picker input {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+}
+
+.admin-customer-identity {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.admin-customer-identity img {
+  width: 28px;
+  height: 28px;
+  flex: 0 0 auto;
+  border-radius: 50%;
+  object-fit: cover;
+}
+
 .admin-workspace__metric .metric-value {
   font-size: 22px;
 }

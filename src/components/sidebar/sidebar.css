@@ -218,6 +218,37 @@
   margin-top: 18px;
 }
 
+.sidebar__profile-editor-avatar {
+  display: grid;
+  justify-items: center;
+  gap: 6px;
+  color: var(--color-primary);
+  cursor: pointer;
+  font-size: 10px;
+  font-weight: 600;
+}
+
+.sidebar__profile-editor-avatar img,
+.sidebar__profile-editor-avatar > span:first-child {
+  display: grid;
+  width: 72px;
+  height: 72px;
+  place-items: center;
+  border-radius: 50%;
+  background: var(--color-primary-soft);
+  color: var(--color-primary);
+  font-size: 20px;
+  object-fit: cover;
+}
+
+.sidebar__profile-editor-avatar input {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+}
+
 .sidebar__profile-editor-field {
   display: grid;
   gap: 6px;
