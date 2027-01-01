@@ -103,6 +103,10 @@ function parseDateKey(value: string) {
 
 function getPeriodRange(period: DashboardPeriod, today: Date, offset = 0) {
   const end = startOfDay(today);
+  if (period === "All time") {
+    const start = new Date(2000, 0, 1);
+    return { start, end, previousStart: end, previousEnd: end };
+  }
   if (period === "This year") {
     const displayedYear = end.getFullYear() + offset;
     const displayedEnd =
@@ -300,7 +304,7 @@ export default function RevenueChart({
   const [browseState, setBrowseState] = useState<{
     period: DashboardPeriod;
     offset: number;
-  }>({ period: "Last 30 days", offset: 0 });
+  }>({ period: "All time", offset: 0 });
   const [plotSize, setPlotSize] = useState({ width: 760, height: chartHeight });
   const [today, setToday] = useState<Date | null>(null);
   const plotRef = useRef<HTMLDivElement>(null);
@@ -329,6 +333,8 @@ export default function RevenueChart({
   }, []);
 
   const range = today ? getPeriodRange(period, today, browseOffset) : null;
+  const effectiveGranularity: ChartGranularity =
+    period === "All time" ? "Monthly" : granularity;
   const ordersInSelectedRange = range
     ? data.orders.filter((order) => {
         const date = parseDateKey(order.date);
@@ -341,10 +347,10 @@ export default function RevenueChart({
     { label: "Pending", count: ordersInSelectedRange.filter((order) => order.status === "Pending").length, kind: "pending" },
   ];
   const currentBuckets = range
-    ? makeBuckets(range.start, range.end, granularity)
+    ? makeBuckets(range.start, range.end, effectiveGranularity)
     : [];
   const previousBuckets = range
-    ? makeBuckets(range.previousStart, range.previousEnd, granularity)
+    ? makeBuckets(range.previousStart, range.previousEnd, effectiveGranularity)
     : [];
   const currentValues = currentBuckets.map((bucket) =>
     sumBucket(chartRevenueData, bucket),
@@ -556,7 +562,7 @@ export default function RevenueChart({
                       : "middle";
                 return (
                   <text key={bucket.key} x={x} y={safeHeight - 8} textAnchor={anchor}>
-                    {formatBucketLabel(bucket, granularity)}
+                    {formatBucketLabel(bucket, effectiveGranularity)}
                   </text>
                 );
               })}

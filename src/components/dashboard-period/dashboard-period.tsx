@@ -3,6 +3,7 @@
 import { createContext, useContext, useMemo, useState, type ReactNode } from "react";
 
 export const DASHBOARD_PERIODS = [
+  "All time",
   "Last 7 days",
   "Last 30 days",
   "Last 90 days",
@@ -20,7 +21,7 @@ const DashboardPeriodContext =
   createContext<DashboardPeriodContextValue | null>(null);
 
 export function DashboardPeriodProvider({ children }: { children: ReactNode }) {
-  const [period, setPeriod] = useState<DashboardPeriod>("Last 30 days");
+  const [period, setPeriod] = useState<DashboardPeriod>("All time");
   const value = useMemo(() => ({ period, setPeriod }), [period]);
 
   return (

@@ -24,6 +24,14 @@ import { useDashboardSettings } from "@/components/dashboard-settings/dashboard-
 import AdminOrderTable from "./orders-table";
 import "../admin.css";
 
+function getLocalDateKey() {
+  const now = new Date();
+  const year = now.getFullYear();
+  const month = String(now.getMonth() + 1).padStart(2, "0");
+  const day = String(now.getDate()).padStart(2, "0");
+  return `${year}-${month}-${day}`;
+}
+
 export default function AdminPage() {
   const { data, updateData, persistence } = useDashboardData();
   const { settings } = useDashboardSettings();
@@ -813,7 +821,7 @@ export default function AdminPage() {
           <label className="admin-order-field"><span>Customer name <b>*</b></span><input className="field" name="customer" placeholder="Full name" required /></label>
           <label className="admin-order-field"><span>Email <b>*</b></span><input className="field" name="email" type="email" placeholder="name@example.com" required /></label>
           <label className="admin-order-field"><span>Order ID</span><input className="field" name="orderId" maxLength={64} placeholder="Generated automatically" /></label>
-          <label className="admin-order-field"><span>Order date <b>*</b></span><input className="field" name="date" type="date" required /></label>
+          <label className="admin-order-field"><span>Order date <b>*</b></span><input className="field" name="date" type="date" defaultValue={getLocalDateKey()} required /></label>
           <label className="admin-order-field"><span>Amount {orderItems.length === 0 && <b>*</b>}</span><input className="field" name="amount" type="number" min="0.01" step="0.01" placeholder={orderItems.length ? "Calculated from products" : "0.00"} disabled={orderItems.length > 0} required={orderItems.length === 0} /></label>
           <label className="admin-order-field"><span>Status <b>*</b></span><select className="field" name="status"><option>Pending</option><option>Processing</option><option>Completed</option></select></label>
           <label className="admin-order-field"><span>Payment method</span><select className="field" name="paymentMethod" defaultValue="Card"><option>Card</option><option>Cash</option><option>Bank transfer</option><option>Other</option></select></label>

@@ -39,6 +39,12 @@ function dateValue(value: string) {
 
 function getRanges(period: DashboardPeriod, now: Date): [DateRange, DateRange] {
   const today = Date.UTC(now.getFullYear(), now.getMonth(), now.getDate());
+  if (period === "All time") {
+    return [
+      { start: 0, end: today },
+      { start: today, end: today },
+    ];
+  }
   if (period === "This year") {
     const previousYear = now.getFullYear() - 1;
     const previousMonthLastDay = new Date(
