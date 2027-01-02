@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { Geist, Geist_Mono } from "next/font/google";
+import { Suspense } from "react";
 import "./globals.css";
 import { DashboardPeriodProvider } from "@/components/dashboard-period/dashboard-period";
 import WorkspaceProviders from "@/components/workspace-providers/workspace-providers";
@@ -24,7 +25,9 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
     <html lang="en" className={`${geistSans.variable} ${geistMono.variable}`}>
       <body>
         <DashboardPeriodProvider>
-          <WorkspaceProviders>{children}</WorkspaceProviders>
+          <Suspense fallback={null}>
+            <WorkspaceProviders>{children}</WorkspaceProviders>
+          </Suspense>
         </DashboardPeriodProvider>
       </body>
     </html>
