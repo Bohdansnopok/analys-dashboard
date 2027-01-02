@@ -1,11 +1,11 @@
 # MetricFlow Analytics
 
-MetricFlow is a Next.js dashboard for account-based business analytics. Account registration, authentication, dashboard records, and workspace settings use the local SQLite database configured by `ADMIN_DATABASE_PATH` (defaults to `.data/admin.sqlite`). Dashboard records are isolated by account and survive browser and server restarts.
+MetricFlow is a Next.js dashboard for account-based business analytics. Production account registration, authentication, dashboard records, and workspace settings use Supabase. Local development uses SQLite configured by `ADMIN_DATABASE_PATH` (defaults to `.data/admin.sqlite`) when Supabase credentials are not set.
 
 ## Run locally
 
 1. Copy `.env.example` to `.env.local`.
-2. Set `ADMIN_SESSION_SECRET` to a unique random secret of at least 32 characters. Generate one with `openssl rand -base64 32`.
+2. Set `ADMIN_SESSION_SECRET` to a unique random secret of at least 32 characters. Generate one with `openssl rand -base64 32`. Never commit the generated secret.
 3. Use Node.js 22.11 or newer and install dependencies with `npm ci`.
 4. Start the app with `npm run dev` and open `http://localhost:3000`.
 
@@ -13,22 +13,29 @@ Create an account at `/register`, then sign in at `/login`. New accounts require
 
 ## Storage and deployment
 
-SQLite is the current persistence layer until an external database is configured. The deployment must provide persistent writable storage for the database file and its SQLite WAL files. Set `ADMIN_DATABASE_PATH` to that location when the app runs from an ephemeral filesystem. Do not deploy this SQLite configuration on a serverless platform without a persistent filesystem. Keep the database and `.env.local` private and include them in backups.
+### Supabase setup
 
-Workspace data is stored as account-scoped JSON documents in SQLite. CSV export downloads order, income, and expense records. PDF export opens the browser print dialog; choose “Save as PDF”.
+1. Create a Supabase project and run [`supabase/schema.sql`](./supabase/schema.sql) in its SQL Editor.
+2. Set `SUPABASE_URL` and `SUPABASE_SERVICE_ROLE_KEY` in `.env.local` for local Supabase use. The service-role key bypasses Row Level Security and must remain server-side.
+3. Set `ADMIN_SESSION_SECRET`, `SUPABASE_URL`, and `SUPABASE_SERVICE_ROLE_KEY` as Vercel environment variables for Production (and Preview if used), then redeploy. Use a distinct session secret per environment.
+4. If migrating an existing local SQLite database, set the Supabase variables in `.env.local` and run `npm run migrate:supabase` once. The script copies account password hashes, rate limits, and workspace data without changing the source SQLite file.
+
+Vercel production requires both Supabase variables and never falls back to local SQLite. Local development without Supabase variables continues to use SQLite. Do not set `ADMIN_DATABASE_PATH` to `/tmp` on Vercel; that storage is temporary and can lose accounts and workspace records.
+
+Workspace data is stored as account-scoped JSON documents in Supabase. CSV export downloads order, income, and expense records. PDF export opens the browser print dialog; choose “Save as PDF”.
 
 The dashboard includes persisted in-app notifications for order updates, low stock, and a rolling 7-day summary. Each account can choose its alert types and low-stock threshold in Settings. Catalog items in orders update stock and product sales totals. Completed orders create a linked income record; deleting or reopening the order removes that linked income record.
 
-## Production container
+## Local production container
 
-The repository includes a standalone Docker image and Compose file. Start one server instance with a persistent named volume for SQLite:
+The repository includes a standalone Docker image and Compose file. The container uses SQLite locally and should run as one server instance with a persistent named volume:
 
 ```bash
 export ADMIN_SESSION_SECRET="$(openssl rand -base64 32)"
 docker compose up --build -d
 ```
 
-Check readiness at `http://localhost:3000/api/health`. The health check verifies that the session secret is configured and SQLite can be opened. Keep the `metricflow-data` volume when replacing the container, and back it up before upgrades. Run one app instance while using SQLite; use a shared database service before scaling to multiple instances.
+Check readiness at `http://localhost:3000/api/health`. In production, the health check verifies that the session secret and configured database are available. Keep the `metricflow-data` volume when replacing the container, and back it up before upgrades. Run one app instance while using SQLite; use Supabase before scaling to multiple instances.
 
 ## Commands
 

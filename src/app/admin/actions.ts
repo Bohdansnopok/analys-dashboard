@@ -49,7 +49,7 @@ export async function registerAdmin(
   const email = typeof rawEmail === "string" ? rawEmail.trim().toLowerCase() : "";
   const rateLimitSubjects = getAuthRateLimitSubjects("registration", clientAddress, username);
 
-  if (isRateLimited(rateLimitSubjects)) {
+  if (await isRateLimited(rateLimitSubjects)) {
     return { error: "Too many signup attempts. Try again in 15 minutes." };
   }
 
@@ -58,17 +58,17 @@ export async function registerAdmin(
   const validPassword = typeof password === "string" && password.length >= 8 && password.length <= 128;
 
   if (!validUsername || !validEmail || !validPassword) {
-    recordFailedAttempts(rateLimitSubjects);
+    await recordFailedAttempts(rateLimitSubjects);
     return { error: "Use a valid email, a 3–32 character username and a password of at least 8 characters." };
   }
 
   const account = await registerAdminAccount(username, email, password);
   if (!account) {
-    recordFailedAttempts(rateLimitSubjects);
+    await recordFailedAttempts(rateLimitSubjects);
     return { error: "That username or email is already registered." };
   }
 
-  clearRateLimits(rateLimitSubjects);
+  await clearRateLimits(rateLimitSubjects);
   await createAdminSession(account.id);
   redirect("/");
 }
@@ -91,7 +91,7 @@ export async function loginAdmin(
   const identifier = typeof rawUsername === "string" ? rawUsername.trim().toLowerCase() : "";
   const rateLimitSubjects = getAuthRateLimitSubjects("login", clientAddress, identifier || "invalid-identifier");
 
-  if (isRateLimited(rateLimitSubjects)) {
+  if (await isRateLimited(rateLimitSubjects)) {
     return { error: "Too many attempts. Try again in 15 minutes." };
   }
 
@@ -99,11 +99,11 @@ export async function loginAdmin(
   const account = validInput ? await verifyAdminCredentials(identifier, password) : null;
 
   if (!account) {
-    recordFailedAttempts(rateLimitSubjects);
+    await recordFailedAttempts(rateLimitSubjects);
     return { error: "Incorrect username or password." };
   }
 
-  clearRateLimits(rateLimitSubjects);
+  await clearRateLimits(rateLimitSubjects);
   await createAdminSession(account.id);
   redirect("/");
 }
@@ -134,13 +134,13 @@ export async function updateAccountProfile(input: {
   if (email && (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || email.length > 254)) {
     return { error: "Enter a valid email address." };
   }
-  if (!updateAdminAccountDetails(
+  if (!(await updateAdminAccountDetails(
     current.id,
     username,
     email,
     input.profileName?.trim() ?? current.profileName ?? "",
     input.avatarDataUrl ?? current.avatarDataUrl ?? "",
-  )) {
+  ))) {
     return { error: "That username or email is already in use." };
   }
 
@@ -203,7 +203,7 @@ export async function saveWorkspaceSection(
     return { success: false, error: "This change could not be saved." };
   }
   if (serialized.length > 5_000_000) return { success: false, error: "This workspace is too large to save." };
-  writeWorkspaceSection(profile.id, section, JSON.parse(serialized) as unknown);
+  await writeWorkspaceSection(profile.id, section, JSON.parse(serialized) as unknown);
   return { success: true };
 }
 

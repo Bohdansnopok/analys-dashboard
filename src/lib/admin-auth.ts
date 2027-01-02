@@ -12,6 +12,7 @@ import {
   clearRateLimits,
   findAdminById,
   findAdminByUsername,
+  isAdminDatabaseConfigured,
   insertAdminAccount,
   isRateLimited,
   recordFailedAttempts,
@@ -38,7 +39,7 @@ function getSessionSecret() {
 }
 
 export function isAdminAuthConfigured() {
-  return getSessionSecret() !== null;
+  return getSessionSecret() !== null && isAdminDatabaseConfigured();
 }
 
 function derivePasswordKey(password: string, salt: Buffer) {
@@ -74,14 +75,16 @@ export async function registerAdminAccount(username: string, email: string, pass
     createdAt: Date.now(),
   };
 
-  return insertAdminAccount(account) ? { id: account.id, username, email } : null;
+  return (await insertAdminAccount(account))
+    ? { id: account.id, username, email }
+    : null;
 }
 
 export async function verifyAdminCredentials(
   username: string,
   password: string,
 ): Promise<AdminProfile | null> {
-  const account = findAdminByUsername(username);
+  const account = await findAdminByUsername(username);
   const salt = account
     ? Buffer.from(account.passwordSalt, "base64url")
     : DUMMY_SALT;
@@ -107,7 +110,7 @@ export async function changeAdminAccountPassword(
   currentPassword: string,
   newPassword: string,
 ): Promise<"updated" | "invalid-current-password" | "account-not-found"> {
-  const account = findAdminById(accountId, Date.now() + 1);
+  const account = await findAdminById(accountId, Date.now() + 1);
   if (!account) return "account-not-found";
   if (!(await verifyAdminCredentials(account.username, currentPassword))) {
     return "invalid-current-password";
@@ -115,7 +118,7 @@ export async function changeAdminAccountPassword(
 
   const salt = randomBytes(16);
   const passwordHash = await derivePasswordKey(newPassword, salt);
-  const updated = updateAdminPassword(
+  const updated = await updateAdminPassword(
     accountId,
     salt.toString("base64url"),
     passwordHash.toString("base64url"),
@@ -189,13 +192,13 @@ export async function clearAdminSession() {
 
 export async function getAdminSessionUser(): Promise<AdminProfile | null> {
   const secret = getSessionSecret();
-  if (!secret) return null;
+  if (!secret || !isAdminDatabaseConfigured()) return null;
 
   const token = (await cookies()).get(SESSION_COOKIE)?.value;
   const session = token ? readSessionToken(token, secret) : null;
   if (!session) return null;
 
-  const account = findAdminById(session.userId, session.expiresAt);
+  const account = await findAdminById(session.userId, session.expiresAt);
   return account
     ? {
         id: account.id,

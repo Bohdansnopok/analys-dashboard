@@ -15,7 +15,7 @@ export default async function WorkspaceProviders({
   const profile = await getAdminSessionUser();
   if (!profile) return children;
 
-  const settings = readWorkspaceSection(profile.id, "settings");
+  const settings = await readWorkspaceSection(profile.id, "settings");
   const initialSettings =
     settings && typeof settings === "object"
       ? {
@@ -38,7 +38,7 @@ export default async function WorkspaceProviders({
     <AccountProfileProvider key={profile.id} initialProfile={profile}>
       <DashboardDataProvider
         key={`dashboard-${profile.id}`}
-        initialData={readWorkspaceSection(profile.id, "dashboard")}
+        initialData={await readWorkspaceSection(profile.id, "dashboard")}
       >
         <DashboardSettingsProvider
           key={`settings-${profile.id}`}
