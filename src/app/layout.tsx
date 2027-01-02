@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { Geist, Geist_Mono } from "next/font/google";
 import "./globals.css";
 import { DashboardPeriodProvider } from "@/components/dashboard-period/dashboard-period";
+import WorkspaceProviders from "@/components/workspace-providers/workspace-providers";
 
 const geistSans = Geist({
   variable: "--font-geist-sans",
@@ -22,7 +23,9 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
     <html lang="en" className={`${geistSans.variable} ${geistMono.variable}`}>
       <body>
-        <DashboardPeriodProvider>{children}</DashboardPeriodProvider>
+        <DashboardPeriodProvider>
+          <WorkspaceProviders>{children}</WorkspaceProviders>
+        </DashboardPeriodProvider>
       </body>
     </html>
   );
