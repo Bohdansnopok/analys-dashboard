@@ -43,5 +43,6 @@ Check readiness at `http://localhost:3000/api/health`. In production, the health
 - `npm run lint` — run ESLint
 - `npm run typecheck` — run the TypeScript compiler
 - `npm run check` — run lint and type checks
+- `npm test` — run focused business-logic tests
 - `npm run build` — create a production build
 - `npm run start` — serve the production build

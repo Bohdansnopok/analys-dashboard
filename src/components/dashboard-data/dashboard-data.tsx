@@ -137,14 +137,30 @@ function mergeStoredData(value: unknown): DashboardData {
     const linkedIncome = order.incomeRecordId
       ? incomeRecordsById.get(order.incomeRecordId)
       : undefined;
-    const incomeId =
-      linkedIncome?.id ??
+    const legacyIncome =
+      linkedIncome ??
       migratedIncomeRecords.find(
         (record) =>
           record.details?.includes(`Order ${order.id}`) ||
-          (record.id === `order-income-${order.id}`),
-      )?.id ??
-      `order-income-${order.id}`;
+          record.id === `order-income-${order.id}`,
+      );
+    if (order.status !== "Completed") {
+      const staleIncome =
+        linkedIncome ??
+        migratedIncomeRecords.find(
+          (record) => record.id === `order-income-${order.id}`,
+        );
+      if (staleIncome) {
+        const index = migratedIncomeRecords.findIndex(
+          (record) => record.id === staleIncome.id,
+        );
+        if (index >= 0) migratedIncomeRecords.splice(index, 1);
+        incomeRecordsById.delete(staleIncome.id);
+      }
+      return { ...order, incomeRecordId: undefined };
+    }
+
+    const incomeId = legacyIncome?.id ?? `order-income-${order.id}`;
     const existingIncome = incomeRecordsById.get(incomeId);
     const income: IncomeRecord =
       existingIncome
