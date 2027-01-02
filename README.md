@@ -19,12 +19,15 @@ Create an account at `/register`, then sign in at `/login`. New accounts require
 2. Set `SUPABASE_URL` and `SUPABASE_SERVICE_ROLE_KEY` in `.env.local` for local Supabase use. The service-role key bypasses Row Level Security and must remain server-side.
 3. Set `ADMIN_SESSION_SECRET`, `SUPABASE_URL`, and `SUPABASE_SERVICE_ROLE_KEY` as Vercel environment variables for Production (and Preview if used), then redeploy. Use a distinct session secret per environment.
 4. If migrating an existing local SQLite database, set the Supabase variables in `.env.local` and run `npm run migrate:supabase` once. The script copies account password hashes, rate limits, and workspace data without changing the source SQLite file.
+5. For existing Supabase projects, run the updated `supabase/schema.sql` again to create the password-reset token table and its atomic one-time-use function.
+6. To enable password recovery, create a Resend API key, verify the sender domain, and set `RESEND_API_KEY`, `PASSWORD_RESET_EMAIL_FROM`, and `APP_BASE_URL` in `.env.local` and Vercel. Use the deployed origin for `APP_BASE_URL`, for example `https://analys-dashboard.vercel.app`.
 
 Vercel production requires both Supabase variables and never falls back to local SQLite. Local development without Supabase variables continues to use SQLite. Do not set `ADMIN_DATABASE_PATH` to `/tmp` on Vercel; that storage is temporary and can lose accounts and workspace records.
 
 Workspace data is stored as account-scoped JSON documents in Supabase. CSV export downloads order, income, and expense records. PDF export opens the browser print dialog; choose “Save as PDF”.
 
 The dashboard includes persisted in-app notifications for order updates, low stock, and a rolling 7-day summary. Each account can choose its alert types and low-stock threshold in Settings. Catalog items in orders update stock and product sales totals. Completed orders create a linked income record; deleting or reopening the order removes that linked income record.
+Password reset links are delivered through Resend, expire after 30 minutes, and can only be used once. Requests return the same confirmation for unknown and registered email addresses.
 
 ## Local production container
 

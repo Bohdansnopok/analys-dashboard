@@ -6,17 +6,29 @@ import {
   changeAdminAccountPassword,
   clearAdminSession,
   clearRateLimits,
+  createPasswordResetToken,
   createAdminSession,
   getAuthRateLimitSubjects,
   isAdminAuthConfigured,
   isRateLimited,
   registerAdminAccount,
   recordFailedAttempts,
+  resetAdminPasswordWithToken,
   verifyAdminCredentials,
   getAdminSessionUser,
   type AdminProfile,
 } from "@/lib/admin-auth";
-import { updateAdminAccountDetails, writeWorkspaceSection } from "@/lib/admin-db";
+import {
+  deletePasswordResetToken,
+  findAdminByEmail,
+  storePasswordResetToken,
+  updateAdminAccountDetails,
+  writeWorkspaceSection,
+} from "@/lib/admin-db";
+import {
+  getPasswordResetEmailConfig,
+  sendPasswordResetEmail,
+} from "@/lib/password-reset-email";
 
 export type AdminAuthState = {
   error?: string;
@@ -106,6 +118,101 @@ export async function loginAdmin(
   await clearRateLimits(rateLimitSubjects);
   await createAdminSession(account.id);
   redirect("/");
+}
+
+export type PasswordResetRequestState = {
+  message?: string;
+  error?: string;
+};
+
+const passwordResetRequestMessage =
+  "If an account matches that email, password reset instructions will be sent. Check your inbox and spam folder.";
+
+export async function requestPasswordReset(
+  _previousState: PasswordResetRequestState,
+  formData: FormData,
+): Promise<PasswordResetRequestState> {
+  if (!isAdminAuthConfigured()) {
+    return { error: "Password recovery is not available on this server." };
+  }
+  const emailConfig = getPasswordResetEmailConfig();
+  if (!emailConfig) {
+    return { error: "Password recovery email is not configured on this server." };
+  }
+
+  const rawEmail = formData.get("email");
+  const email = typeof rawEmail === "string" ? rawEmail.trim().toLowerCase() : "";
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || email.length > 254) {
+    return { error: "Enter a valid email address." };
+  }
+
+  const requestHeaders = await headers();
+  const clientAddress = getClientAddress(
+    requestHeaders.get("x-real-ip"),
+    requestHeaders.get("x-forwarded-for"),
+  );
+  const rateLimitSubjects = getAuthRateLimitSubjects(
+    "password-reset",
+    clientAddress,
+    email,
+  );
+  if (await isRateLimited(rateLimitSubjects)) {
+    return { error: "Too many recovery requests. Try again in 15 minutes." };
+  }
+  await recordFailedAttempts(rateLimitSubjects);
+
+  const account = await findAdminByEmail(email);
+  if (!account?.email) return { message: passwordResetRequestMessage };
+
+  const { token, tokenHash } = createPasswordResetToken();
+  const now = Date.now();
+  await storePasswordResetToken(account.id, tokenHash, now, now + 30 * 60 * 1000);
+  try {
+    await sendPasswordResetEmail(emailConfig, account.email, token);
+  } catch (error) {
+    console.error("Password reset email delivery failed.", error);
+    try {
+      await deletePasswordResetToken(tokenHash);
+    } catch (cleanupError) {
+      console.error("Could not invalidate the unsent password reset token.", cleanupError);
+    }
+  }
+
+  return { message: passwordResetRequestMessage };
+}
+
+export type ResetPasswordState = {
+  message?: string;
+  error?: string;
+};
+
+export async function resetPassword(
+  _previousState: ResetPasswordState,
+  formData: FormData,
+): Promise<ResetPasswordState> {
+  if (!isAdminAuthConfigured()) {
+    return { error: "Password reset is not available on this server." };
+  }
+
+  const token = formData.get("token");
+  const password = formData.get("password");
+  const confirmPassword = formData.get("confirmPassword");
+  if (typeof token !== "string" || typeof password !== "string" || typeof confirmPassword !== "string") {
+    return { error: "This password reset link is invalid or has expired. Request a new one." };
+  }
+  if (password.length < 8 || password.length > 128) {
+    return { error: "Your new password must be 8–128 characters long." };
+  }
+  if (password !== confirmPassword) {
+    return { error: "The new passwords do not match." };
+  }
+
+  if (!(await resetAdminPasswordWithToken(token, password))) {
+    return { error: "This password reset link is invalid or has expired. Request a new one." };
+  }
+
+  await clearAdminSession();
+  return { message: "Password updated. You can now sign in." };
 }
 
 

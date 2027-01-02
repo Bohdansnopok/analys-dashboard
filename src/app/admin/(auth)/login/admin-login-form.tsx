@@ -58,6 +58,9 @@ export default function AdminLoginForm() {
         </button>
       </form>
       <p className="admin-login__switch">
+        <Link href="/forgot-password">Forgot your password?</Link>
+      </p>
+      <p className="admin-login__switch">
         New here? <Link href="/register">Create an account</Link>
       </p>
     </section>

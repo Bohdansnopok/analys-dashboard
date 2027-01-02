@@ -143,6 +143,17 @@ export function getAdminDatabase() {
       updated_at INTEGER NOT NULL,
       PRIMARY KEY (account_id, section)
     );
+
+    CREATE TABLE IF NOT EXISTS password_reset_tokens (
+      token_hash TEXT PRIMARY KEY NOT NULL,
+      account_id TEXT NOT NULL REFERENCES admin_accounts(id) ON DELETE CASCADE,
+      created_at INTEGER NOT NULL,
+      expires_at INTEGER NOT NULL,
+      used_at INTEGER
+    );
+
+    CREATE INDEX IF NOT EXISTS password_reset_tokens_account_id_idx
+      ON password_reset_tokens (account_id);
   `);
 
   const accountColumns = database.prepare("PRAGMA table_info(admin_accounts)").all() as Array<{ name: string }>;
@@ -268,6 +279,161 @@ export async function findAdminByUsername(
        LIMIT 1`,
     )
     .get(username, username) as AdminAccount | undefined;
+}
+
+export async function findAdminByEmail(
+  email: string,
+): Promise<AdminAccount | undefined> {
+  const normalized = email.toLowerCase();
+  if (getStorageBackend() === "supabase") {
+    const { data, error } = await getSupabaseClient()
+      .from("admin_accounts")
+      .select(supabaseColumns)
+      .eq("email", normalized)
+      .maybeSingle();
+    if (error) throwSupabaseError(error, "account lookup");
+    return data ? mapSupabaseAdmin(data) : undefined;
+  }
+
+  return getAdminDatabase()
+    .prepare(
+      `SELECT id, username, email, password_salt AS passwordSalt,
+              password_hash AS passwordHash, created_at AS createdAt,
+              profile_name AS profileName, avatar_data_url AS avatarDataUrl
+       FROM admin_accounts
+       WHERE email = ? COLLATE NOCASE
+       LIMIT 1`,
+    )
+    .get(normalized) as AdminAccount | undefined;
+}
+
+export async function storePasswordResetToken(
+  accountId: string,
+  tokenHash: string,
+  createdAt: number,
+  expiresAt: number,
+) {
+  if (getStorageBackend() === "supabase") {
+    const client = getSupabaseClient();
+    const { error: deleteError } = await client
+      .from("password_reset_tokens")
+      .delete()
+      .eq("account_id", accountId);
+    if (deleteError) throwSupabaseError(deleteError, "reset-token cleanup");
+
+    const { error } = await client.from("password_reset_tokens").insert({
+      token_hash: tokenHash,
+      account_id: accountId,
+      created_at: createdAt,
+      expires_at: expiresAt,
+    });
+    if (error) throwSupabaseError(error, "reset-token creation");
+    return;
+  }
+
+  const database = getAdminDatabase();
+  const store = database.transaction(() => {
+    database
+      .prepare(
+        "DELETE FROM password_reset_tokens WHERE account_id = ? OR expires_at <= ?",
+      )
+      .run(accountId, createdAt);
+    database
+      .prepare(
+        "INSERT INTO password_reset_tokens (token_hash, account_id, created_at, expires_at) VALUES (?, ?, ?, ?)",
+      )
+      .run(tokenHash, accountId, createdAt, expiresAt);
+  });
+  store.immediate();
+}
+
+export async function deletePasswordResetToken(tokenHash: string) {
+  if (getStorageBackend() === "supabase") {
+    const { error } = await getSupabaseClient()
+      .from("password_reset_tokens")
+      .delete()
+      .eq("token_hash", tokenHash);
+    if (error) throwSupabaseError(error, "reset-token cleanup");
+    return;
+  }
+
+  getAdminDatabase()
+    .prepare("DELETE FROM password_reset_tokens WHERE token_hash = ?")
+    .run(tokenHash);
+}
+
+export async function isPasswordResetTokenValid(
+  tokenHash: string,
+  now: number,
+) {
+  if (getStorageBackend() === "supabase") {
+    const { data, error } = await getSupabaseClient()
+      .from("password_reset_tokens")
+      .select("token_hash")
+      .eq("token_hash", tokenHash)
+      .is("used_at", null)
+      .gt("expires_at", now)
+      .maybeSingle();
+    if (error) throwSupabaseError(error, "reset-token lookup");
+    return Boolean(data);
+  }
+
+  const row = getAdminDatabase()
+    .prepare(
+      "SELECT token_hash FROM password_reset_tokens WHERE token_hash = ? AND used_at IS NULL AND expires_at > ?",
+    )
+    .get(tokenHash, now);
+  return Boolean(row);
+}
+
+export async function consumePasswordResetToken(
+  tokenHash: string,
+  passwordSalt: string,
+  passwordHash: string,
+  now: number,
+) {
+  if (getStorageBackend() === "supabase") {
+    const { data, error } = await getSupabaseClient().rpc(
+      "consume_password_reset_token",
+      {
+        p_token_hash: tokenHash,
+        p_password_salt: passwordSalt,
+        p_password_hash: passwordHash,
+        p_now: now,
+      },
+    );
+    if (error) throwSupabaseError(error, "password reset");
+    return data === true;
+  }
+
+  const database = getAdminDatabase();
+  const consume = database.transaction(() => {
+    const token = database
+      .prepare(
+        "SELECT account_id AS accountId FROM password_reset_tokens WHERE token_hash = ? AND used_at IS NULL AND expires_at > ?",
+      )
+      .get(tokenHash, now) as { accountId: string } | undefined;
+    if (!token) return false;
+
+    const markedUsed = database
+      .prepare(
+        "UPDATE password_reset_tokens SET used_at = ? WHERE token_hash = ? AND used_at IS NULL AND expires_at > ?",
+      )
+      .run(now, tokenHash, now);
+    if (markedUsed.changes !== 1) return false;
+
+    const updatedAccount = database
+      .prepare(
+        "UPDATE admin_accounts SET password_salt = ?, password_hash = ? WHERE id = ?",
+      )
+      .run(passwordSalt, passwordHash, token.accountId);
+    if (updatedAccount.changes !== 1) {
+      throw new Error("The account associated with the reset token no longer exists.");
+    }
+
+    return true;
+  });
+  return consume.immediate();
 }
 
 export async function findAdminById(

@@ -1,6 +1,7 @@
 import "server-only";
 
 import {
+  createHash,
   createHmac,
   randomBytes,
   randomUUID,
@@ -10,8 +11,10 @@ import {
 import { cookies } from "next/headers";
 import {
   clearRateLimits,
+  consumePasswordResetToken,
   findAdminById,
   findAdminByUsername,
+  isPasswordResetTokenValid,
   isAdminDatabaseConfigured,
   insertAdminAccount,
   isRateLimited,
@@ -103,6 +106,34 @@ export async function verifyAdminCredentials(
         avatarDataUrl: account.avatarDataUrl,
       }
     : null;
+}
+
+export function createPasswordResetToken() {
+  const token = randomBytes(32).toString("base64url");
+  return { token, tokenHash: hashPasswordResetToken(token) };
+}
+
+function hashPasswordResetToken(token: string) {
+  return createHash("sha256").update(token).digest("hex");
+}
+
+export async function resetAdminPasswordWithToken(
+  token: string,
+  newPassword: string,
+) {
+  if (!/^[A-Za-z0-9_-]{43}$/.test(token)) return false;
+  const tokenHash = hashPasswordResetToken(token);
+  const now = Date.now();
+  if (!(await isPasswordResetTokenValid(tokenHash, now))) return false;
+
+  const salt = randomBytes(16);
+  const passwordHash = await derivePasswordKey(newPassword, salt);
+  return consumePasswordResetToken(
+    tokenHash,
+    salt.toString("base64url"),
+    passwordHash.toString("base64url"),
+    now,
+  );
 }
 
 export async function changeAdminAccountPassword(
@@ -211,9 +242,9 @@ export async function getAdminSessionUser(): Promise<AdminProfile | null> {
 }
 
 export function getAuthRateLimitSubjects(
-  scope: "login" | "registration",
+  scope: "login" | "registration" | "password-reset",
   address: string,
-  username?: string,
+  identifier?: string,
 ) {
   const secret = getSessionSecret() ?? "unconfigured-admin-session-secret";
   const addressHash = createHmac("sha256", secret)
@@ -221,7 +252,13 @@ export function getAuthRateLimitSubjects(
     .digest("hex");
   const subjects = [`${scope}:address:${addressHash}`];
 
-  if (username) subjects.push(`${scope}:username:${username}`);
+  if (identifier) {
+    const identifierValue =
+      scope === "password-reset"
+        ? createHmac("sha256", secret).update(identifier.toLowerCase()).digest("hex")
+        : identifier;
+    subjects.push(`${scope}:username:${identifierValue}`);
+  }
   return subjects;
 }
 
